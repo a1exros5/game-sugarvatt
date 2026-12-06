@@ -54,6 +54,8 @@ export interface Boss {
 
 export interface LevelRuntime {
   def: LevelDef;
+  worldWidth: number;
+  worldHeight: number;
   obstacles: Rect[];
   items: Item[];
   enemies: Enemy[];

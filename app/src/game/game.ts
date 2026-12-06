@@ -2,16 +2,18 @@ import { AudioSystem } from "./audio";
 import { CHARACTERS, ENEMY_NAMES, LEVELS, characterById, levelsFor, type CharacterId, type LevelDef, type SceneId } from "./content";
 import { GAME_CONFIG, PALETTE, QUALITY } from "./config";
 import { GameLoop } from "./engine";
+import { EnvironmentLibrary } from "./environments";
 import { Input } from "./input";
 import { loadSave, resetSave, writeSave } from "./save";
 import type { ConcertRuntime, Enemy, GameMode, Item, Particle, Player, Projectile, Rect, SaveData, TaskObject, UiButton } from "./types";
-import { circleRect, generateLevel, moveWithCollisions } from "./world";
+import { circleRect, generateLevel, moveWithCollisions, playerSpawn } from "./world";
 
 const THEMES: Record<SceneId, { floor: string; tile: string; wall: string; top: string; accent: string }> = {
   marinaRoom: { floor: "#745444", tile: "#7d5c49", wall: "#3b2930", top: "#a9785e", accent: "#ffd0dc" },
   courtyard: { floor: "#4f6f58", tile: "#587961", wall: "#303c35", top: "#8c9b69", accent: "#ffd166" },
   rehearsal: { floor: "#483444", tile: "#523b4c", wall: "#241c2a", top: "#76546d", accent: "#f5a3c7" },
   underpass: { floor: "#334c55", tile: "#3a5660", wall: "#1e2c36", top: "#527784", accent: "#6fe1dc" },
+  zhenyaRoom: { floor: "#665b52", tile: "#70645a", wall: "#4a4745", top: "#363336", accent: "#d8d1c5" },
   garage: { floor: "#515158", tile: "#595960", wall: "#2c2b33", top: "#7c7979", accent: "#ffd166" },
   musicShop: { floor: "#6b4c48", tile: "#745550", wall: "#34272c", top: "#a47764", accent: "#ffd166" },
   workshop: { floor: "#4a4641", tile: "#544e47", wall: "#29272a", top: "#807460", accent: "#ffab66" },
@@ -38,6 +40,7 @@ export class CottonCandyGame {
   private level: ReturnType<typeof generateLevel> | null = null;
   private player: Player = this.makePlayer();
   private images: Record<CharacterId, HTMLImageElement>;
+  private environments = new EnvironmentLibrary();
   private loadedImages = 0;
   private camera = { x: 0, y: 0 };
   private time = 0;
@@ -163,9 +166,12 @@ export class CottonCandyGame {
     this.selectedIndex = CHARACTERS.findIndex((c) => c.id === character);
     writeSave(this.save);
     this.level = generateLevel(definition, this.save.notes);
+    const spawn = playerSpawn(definition);
     this.player = this.makePlayer();
-    this.camera.x = 0;
-    this.camera.y = Math.max(0, this.player.y - this.viewHeight / 2);
+    this.player.x = this.player.prevX = spawn.x;
+    this.player.y = this.player.prevY = spawn.y;
+    this.camera.x = Math.max(0, Math.min(this.level.worldWidth - this.viewWidth, spawn.x - this.viewWidth / 2));
+    this.camera.y = Math.max(0, Math.min(this.level.worldHeight - this.viewHeight, spawn.y - this.viewHeight / 2));
     this.clearPools();
     this.concert = null;
     this.say(definition.intro, 4.5);
@@ -279,7 +285,8 @@ export class CottonCandyGame {
       player.faceX /= length; player.faceY /= length;
       player.walkTime += dt * 9;
       level.hintClock = 0;
-      moveWithCollisions(player, dx, dy, GAME_CONFIG.PLAYER_RADIUS, level.obstacles);
+      const radius = level.def.stage === "home" ? GAME_CONFIG.HOME_PLAYER_RADIUS : GAME_CONFIG.PLAYER_RADIUS;
+      moveWithCollisions(player, dx, dy, radius, level.obstacles);
     }
 
     if (this.input.consumeAction("ability") && player.abilityCooldown <= 0) this.useAbility();
@@ -640,7 +647,8 @@ export class CottonCandyGame {
       this.say(characterById(this.level.def.char).hit, 2.2);
     }
     this.audio.sfx("hit");
-    moveWithCollisions(player, nx * 15, ny * 15, GAME_CONFIG.PLAYER_RADIUS, this.level?.obstacles ?? []);
+    const radius = this.level?.def.stage === "home" ? GAME_CONFIG.HOME_PLAYER_RADIUS : GAME_CONFIG.PLAYER_RADIUS;
+    moveWithCollisions(player, nx * 15, ny * 15, radius, this.level?.obstacles ?? []);
     this.burst(player.x, player.y, PALETTE.red, 15);
   }
 
@@ -659,7 +667,9 @@ export class CottonCandyGame {
       if (projectile.life <= 0) { projectile.active = false; continue; }
       projectile.x += projectile.vx * dt;
       projectile.y += projectile.vy * dt;
-      if (projectile.x < 20 || projectile.x > GAME_CONFIG.WORLD_WIDTH - 20 || projectile.y < 20 || projectile.y > GAME_CONFIG.WORLD_HEIGHT - 20) {
+      const worldWidth = this.level?.worldWidth ?? GAME_CONFIG.WORLD_WIDTH;
+      const worldHeight = this.level?.worldHeight ?? GAME_CONFIG.WORLD_HEIGHT;
+      if (projectile.x < 20 || projectile.x > worldWidth - 20 || projectile.y < 20 || projectile.y > worldHeight - 20) {
         projectile.active = false; continue;
       }
       if (projectile.hostile && Math.hypot(projectile.x - this.player.x, projectile.y - this.player.y) < GAME_CONFIG.PLAYER_RADIUS + projectile.size) {
@@ -920,8 +930,8 @@ export class CottonCandyGame {
     const ctx = this.ctx;
     const W = this.viewWidth, H = this.viewHeight;
     const theme = THEMES[level.def.scene];
-    const targetX = Math.max(0, Math.min(GAME_CONFIG.WORLD_WIDTH - W, this.player.x - W / 2));
-    const targetY = Math.max(0, Math.min(GAME_CONFIG.WORLD_HEIGHT - H, this.player.y - H / 2));
+    const targetX = Math.max(0, Math.min(level.worldWidth - W, this.player.x - W / 2));
+    const targetY = Math.max(0, Math.min(level.worldHeight - H, this.player.y - H / 2));
     this.camera.x += (targetX - this.camera.x) * GAME_CONFIG.CAMERA_LERP;
     this.camera.y += (targetY - this.camera.y) * GAME_CONFIG.CAMERA_LERP;
     const shakeX = Math.sin(this.time * 71) * this.shake;
@@ -930,20 +940,25 @@ export class CottonCandyGame {
     const camY = Math.round(this.camera.y - shakeY);
     ctx.save();
     ctx.translate(-camX, -camY);
-    ctx.fillStyle = theme.floor; ctx.fillRect(0, 0, GAME_CONFIG.WORLD_WIDTH, GAME_CONFIG.WORLD_HEIGHT);
-    const startX = Math.max(0, (camX / 16 | 0) * 16);
-    const startY = Math.max(0, (camY / 16 | 0) * 16);
-    const endX = Math.min(GAME_CONFIG.WORLD_WIDTH, camX + W + 16);
-    const endY = Math.min(GAME_CONFIG.WORLD_HEIGHT, camY + H + 16);
-    ctx.fillStyle = theme.tile;
-    for (let y = startY; y < endY; y += 16) {
-      for (let x = startX; x < endX; x += 16) {
-        if ((x / 16 + y / 16) % 2 === 0) ctx.fillRect(x, y, 16, 16);
-        if ((x * 3 + y * 5) % 128 === 0) { ctx.fillStyle = theme.accent; ctx.globalAlpha = 0.12; ctx.fillRect(x + 5, y + 6, 2, 2); ctx.globalAlpha = 1; ctx.fillStyle = theme.tile; }
+    const hasEnvironment = level.def.stage === "home" && this.environments.draw(ctx, level.def.scene, level.worldWidth, level.worldHeight);
+    if (!hasEnvironment) {
+      ctx.fillStyle = theme.floor; ctx.fillRect(0, 0, level.worldWidth, level.worldHeight);
+      const startX = Math.max(0, (camX / 16 | 0) * 16);
+      const startY = Math.max(0, (camY / 16 | 0) * 16);
+      const endX = Math.min(level.worldWidth, camX + W + 16);
+      const endY = Math.min(level.worldHeight, camY + H + 16);
+      ctx.fillStyle = theme.tile;
+      for (let y = startY; y < endY; y += 16) {
+        for (let x = startX; x < endX; x += 16) {
+          if ((x / 16 + y / 16) % 2 === 0) ctx.fillRect(x, y, 16, 16);
+          if ((x * 3 + y * 5) % 128 === 0) { ctx.fillStyle = theme.accent; ctx.globalAlpha = 0.12; ctx.fillRect(x + 5, y + 6, 2, 2); ctx.globalAlpha = 1; ctx.fillStyle = theme.tile; }
+        }
       }
+      this.drawSceneDetails(level.def);
     }
-    this.drawSceneDetails(level.def);
-    for (const obstacle of level.obstacles) this.drawObstacle(obstacle, level.def);
+    if (level.def.stage !== "home" || !hasEnvironment) {
+      for (const obstacle of level.obstacles) this.drawObstacle(obstacle, level.def);
+    }
     this.drawExit(level.exit.x, level.exit.y, this.exitOpen());
     this.drawNpc(level.npc.x, level.npc.y, level.def.char);
     for (const task of level.tasks) this.drawTask(task, level.def);
@@ -1229,11 +1244,12 @@ export class CottonCandyGame {
     const bob = player.moving ? Math.abs(Math.sin(player.walkTime)) * 3 : Math.sin(this.time * 2) * 0.6;
     const rotation = character === "zhenya" ? -0.13 * pulse : character === "marina" ? Math.sin(progress * Math.PI * 5) * 0.045 * pulse : 0;
     const scaleY = character === "anya" ? 1 - pulse * 0.13 : character === "alisa" ? 1 + pulse * 0.08 : 1;
+    const spriteHeight = level.def.stage === "home" ? GAME_CONFIG.HOME_PLAYER_HEIGHT : 57;
     if (player.energy >= 100) {
       ctx.globalAlpha = 0.12 + Math.sin(this.time * 7) * 0.05; ctx.fillStyle = PALETTE.yellow;
-      ctx.fillRect(player.x - 20, player.y - 42, 40, 57); ctx.globalAlpha = 1;
+      ctx.fillRect(player.x - spriteHeight * 0.35, player.y - spriteHeight * 0.74, spriteHeight * 0.7, spriteHeight); ctx.globalAlpha = 1;
     }
-    this.drawSprite(character, player.x, player.y + 13 - bob, 57, player.faceX < -0.1, rotation, scaleY);
+    this.drawSprite(character, player.x, player.y + 13 - bob, spriteHeight, player.faceX < -0.1, rotation, scaleY);
     if (!active) return;
 
     ctx.save();
