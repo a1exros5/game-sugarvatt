@@ -17,6 +17,7 @@ declare global {
       damage: () => void;
       charge: () => void;
       teleport: (x: number, y: number) => void;
+      presentation: () => void;
       defeatBoss: () => void;
       snapshot: () => unknown;
     };

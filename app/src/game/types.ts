@@ -4,7 +4,7 @@ export type GameMode = "loading" | "title" | "select" | "playing" | "dialogue" |
 export type EnemyKind = "chaser" | "patrol" | "shooter" | "blocker";
 
 export interface Vec2 { x: number; y: number; }
-export interface Rect { x: number; y: number; w: number; h: number; }
+export interface Rect { x: number; y: number; w: number; h: number; kind?: string; }
 
 export interface Player {
   x: number; y: number; prevX: number; prevY: number;

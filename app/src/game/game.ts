@@ -987,109 +987,184 @@ export class CottonCandyGame {
   private drawSceneDetails(def: LevelDef): void {
     const ctx = this.ctx;
     const theme = THEMES[def.scene];
+    ctx.save();
     switch (def.scene) {
-      case "underpass": case "nightStreet": case "parking": case "busRoute":
-        ctx.globalAlpha = 0.38;
-        ctx.fillStyle = def.scene === "underpass" ? "#a6d5d2" : "#d9c985";
-        for (let x = 34; x < GAME_CONFIG.WORLD_WIDTH; x += 96) {
-          ctx.fillRect(x, 266, 48, 4);
-          if (def.scene === "parking") { ctx.fillRect(x - 8, 150, 3, 82); ctx.fillRect(x - 8, 360, 3, 82); }
-        }
-        ctx.globalAlpha = 1;
-        if (def.scene === "underpass") {
-          this.drawText("САХАР →", 310, 54, 13, "#ef83bd");
-          this.drawText("НЕ СПИ", 720, 498, 11, "#75d7d2");
-        }
-        break;
-      case "courtyard": case "park":
-        for (let i = 0; i < 54; i++) {
-          const x = 35 + (i * 173) % 885;
-          const y = 42 + (i * 97) % 458;
-          ctx.fillStyle = i % 3 ? "#759263" : theme.accent;
+      case "courtyard": case "park": {
+        ctx.fillStyle = def.scene === "park" ? "#b9a68a" : "#b8ad91";
+        ctx.fillRect(0, 244, 960, 86); ctx.fillRect(421, 24, 118, 496);
+        ctx.strokeStyle = "rgba(77,70,60,.18)"; ctx.lineWidth = 1;
+        for (let x = 0; x < 960; x += 48) { ctx.beginPath(); ctx.moveTo(x, 244); ctx.lineTo(x, 330); ctx.stroke(); }
+        for (let y = 40; y < 520; y += 42) { ctx.beginPath(); ctx.moveTo(421, y); ctx.lineTo(539, y); ctx.stroke(); }
+        ctx.fillStyle = "rgba(255,240,210,.28)"; ctx.fillRect(0, 247, 960, 3); ctx.fillRect(424, 24, 3, 496);
+        for (let i = 0; i < 34; i++) {
+          const x = 32 + (i * 173) % 885, y = 42 + (i * 97) % 458;
+          if (x > 405 && x < 555 || y > 230 && y < 345) continue;
+          ctx.fillStyle = i % 3 ? "#7f9d69" : theme.accent;
           ctx.fillRect(x, y, 2, 5); ctx.fillRect(x - 2, y + 2, 6, 2);
         }
-        if (def.scene === "park") {
-          ctx.globalAlpha = 0.18; ctx.fillStyle = "#ffd1b5";
-          ctx.fillRect(0, 224, GAME_CONFIG.WORLD_WIDTH, 92); ctx.globalAlpha = 1;
-        }
+        if (def.scene === "courtyard") this.drawText("ДВОР • САУНДЧЕК 18:00", 480, 364, 8, "#f4dfc1", "center");
+        else this.drawText("НАБЕРЕЖНАЯ →", 480, 364, 8, "#f4dfc1", "center");
         break;
-      case "marinaRoom": case "alisaRoom": case "anyaRoom":
-        ctx.globalAlpha = 0.32; ctx.fillStyle = theme.accent;
-        ctx.fillRect(286, 213, 176, 104);
-        ctx.fillStyle = theme.wall; ctx.fillRect(296, 223, 156, 84);
-        for (let x = 88; x < 900; x += 176) {
-          ctx.fillStyle = theme.accent; ctx.fillRect(x, 32, 38, 28);
-          ctx.fillStyle = theme.wall; ctx.fillRect(x + 4, 36, 30, 20);
-        }
-        ctx.globalAlpha = 1;
+      }
+      case "underpass":
+        ctx.fillStyle = "#46616a"; ctx.fillRect(24, 100, 912, 368);
+        ctx.strokeStyle = "rgba(176,220,215,.12)";
+        for (let x = 24; x < 936; x += 48) { ctx.beginPath(); ctx.moveTo(x, 100); ctx.lineTo(x, 468); ctx.stroke(); }
+        for (let y = 100; y < 468; y += 46) { ctx.beginPath(); ctx.moveTo(24, y); ctx.lineTo(936, y); ctx.stroke(); }
+        ctx.fillStyle = "#ef83bd"; ctx.globalAlpha = .5; ctx.fillRect(38, 115, 190, 4); ctx.fillRect(710, 442, 180, 4);
+        ctx.globalAlpha = 1; this.drawText("САХАР →", 340, 66, 15, "#ef83bd"); this.drawText("К КЛУБУ →", 735, 448, 10, "#9ce4dc");
+        for (const x of [160, 480, 800]) { ctx.fillStyle = "#d4fff1"; ctx.fillRect(x - 34, 42, 68, 5); ctx.globalAlpha = .1; ctx.fillRect(x - 55, 48, 110, 28); ctx.globalAlpha = 1; }
+        break;
+      case "nightStreet":
+        ctx.fillStyle = "#586071"; ctx.fillRect(24, 104, 912, 74); ctx.fillStyle = "#2b3346"; ctx.fillRect(24, 178, 912, 342);
+        ctx.fillStyle = "#c6b983"; for (let x = 46; x < 920; x += 108) ctx.fillRect(x, 286, 54, 4);
+        ctx.fillStyle = "rgba(255,145,200,.12)"; ctx.fillRect(300, 178, 40, 260); ctx.fillRect(600, 178, 35, 220);
+        this.drawText("НОЧНОЙ МАРШРУТ", 480, 155, 9, "#f5b1d4", "center");
+        break;
+      case "parking":
+        ctx.strokeStyle = "rgba(225,214,171,.55)"; ctx.lineWidth = 3;
+        for (const x of [180, 360, 400, 580, 690, 870]) { ctx.beginPath(); ctx.moveTo(x, 42); ctx.lineTo(x, 132); ctx.stroke(); }
+        for (const x of [160, 350, 640, 830]) { ctx.beginPath(); ctx.moveTo(x, 390); ctx.lineTo(x, 480); ctx.stroke(); }
+        ctx.fillStyle = "rgba(225,214,171,.6)"; ctx.fillRect(410, 282, 90, 4); ctx.beginPath(); ctx.moveTo(500, 272); ctx.lineTo(520, 284); ctx.lineTo(500, 296); ctx.fill();
+        this.drawText("P • СВОБОДНЫЙ ВЪЕЗД", 480, 155, 9, "#d7caa3", "center");
+        break;
+      case "busRoute":
+        ctx.fillStyle = "#87949a"; ctx.fillRect(24, 24, 912, 164); ctx.fillStyle = "#354552"; ctx.fillRect(24, 188, 912, 332);
+        ctx.fillStyle = "#d8cc93"; for (let x = 45; x < 920; x += 104) ctx.fillRect(x, 292, 50, 4);
+        ctx.fillStyle = "rgba(240,236,210,.65)"; for (let y = 202; y < 300; y += 20) ctx.fillRect(870, y, 48, 10);
+        this.drawText("ОСТАНОВКА • КЛУБ «САХАР»", 440, 170, 9, "#fff0df", "center");
         break;
       case "rehearsal": case "theatre":
-        for (let i = 0; i < 4; i++) {
-          const x = 155 + i * 215;
-          ctx.globalAlpha = 0.08 + Math.sin(this.time * 2 + i) * 0.025;
-          ctx.fillStyle = i % 2 ? PALETTE.hotPink : PALETTE.yellow;
-          ctx.beginPath(); ctx.moveTo(x, 24); ctx.lineTo(x - 65, 510); ctx.lineTo(x + 65, 510); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = def.scene === "theatre" ? "#6d3b4e" : "#584052"; ctx.fillRect(24, 24, 912, 92);
+        ctx.strokeStyle = "rgba(255,225,205,.12)"; for (let x = 24; x < 936; x += 42) { ctx.beginPath(); ctx.moveTo(x, 24); ctx.lineTo(x, 116); ctx.stroke(); }
+        ctx.fillStyle = "rgba(29,19,35,.25)"; ctx.fillRect(305, 170, 390, 270);
+        ctx.strokeStyle = "rgba(245,163,199,.28)"; ctx.lineWidth = 3; ctx.strokeRect(312, 177, 376, 256);
+        for (const x of [180, 480, 780]) {
+          ctx.globalAlpha = .07; ctx.fillStyle = PALETTE.hotPink;
+          ctx.beginPath(); ctx.moveTo(x, 30); ctx.lineTo(x - 90, 480); ctx.lineTo(x + 90, 480); ctx.closePath(); ctx.fill();
         }
-        ctx.globalAlpha = 1;
-        this.drawText(def.scene === "theatre" ? "СЦЕНА" : "РЕПЕТИЦИЯ", 480, 52, 13, theme.accent, "center");
+        ctx.globalAlpha = 1; this.drawText(def.scene === "theatre" ? "СЦЕНА • СВЕТ" : "РЕПЕТИЦИЯ • ТЕМП", 480, 148, 10, theme.accent, "center");
         break;
       case "garage": case "workshop": case "repairGarage":
-        ctx.strokeStyle = "#292b2c"; ctx.lineWidth = 2;
-        for (let i = 0; i < 18; i++) {
-          const x = 50 + (i * 137) % 850, y = 60 + (i * 83) % 420;
-          ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 12, y + 5); ctx.lineTo(x + 17, y + 1); ctx.stroke();
-        }
-        this.drawText("ИНСТРУМЕНТЫ", 480, 50, 10, theme.accent, "center");
+        ctx.strokeStyle = "rgba(35,32,30,.28)"; ctx.lineWidth = 2;
+        for (let x = 24; x < 936; x += 120) { ctx.beginPath(); ctx.moveTo(x, 24); ctx.lineTo(x, 520); ctx.stroke(); }
+        for (let y = 24; y < 520; y += 96) { ctx.beginPath(); ctx.moveTo(24, y); ctx.lineTo(936, y); ctx.stroke(); }
+        ctx.strokeStyle = "rgba(255,209,102,.35)"; ctx.setLineDash([18, 12]); ctx.strokeRect(365, 170, 310, 220); ctx.setLineDash([]);
+        this.drawText(def.scene === "repairGarage" ? "РЕМОНТ • НИЗКИЕ ЧАСТОТЫ" : "МАСТЕРСКАЯ • ИНСТРУМЕНТЫ", 480, 150, 9, theme.accent, "center");
         break;
       case "musicShop": case "cafe":
-        for (let x = 80; x < 900; x += 160) {
-          ctx.fillStyle = theme.accent; ctx.globalAlpha = 0.25;
-          ctx.fillRect(x, 32, 58, 25); ctx.globalAlpha = 1;
-          this.drawText(def.scene === "cafe" ? "☕" : "♪", x + 29, 51, 14, theme.accent, "center");
-        }
+        ctx.strokeStyle = "rgba(46,28,29,.18)";
+        for (let y = 24; y < 520; y += 22) { ctx.beginPath(); ctx.moveTo(24, y); ctx.lineTo(936, y); ctx.stroke(); }
+        ctx.fillStyle = "rgba(255,225,190,.1)"; ctx.fillRect(45, 140, 870, 34);
+        this.drawText(def.scene === "cafe" ? "КАФЕ • СЕГОДНЯ ЗВУЧИТ НОВАЯ ПЕСНЯ" : "СТРУНЫ • КАБЕЛИ • ХОРОШИЙ ЗВУК", 480, 160, 9, theme.accent, "center");
+        break;
+      default:
         break;
     }
+    ctx.restore();
   }
 
   private drawObstacle(rect: Rect, def: LevelDef): void {
     const ctx = this.ctx;
     const theme = THEMES[def.scene];
-    ctx.fillStyle = theme.wall; ctx.fillRect(rect.x + 3, rect.y + 5, rect.w, rect.h);
-    ctx.fillStyle = theme.top; ctx.fillRect(rect.x, rect.y, rect.w, Math.max(4, rect.h - 5));
-    ctx.fillStyle = theme.wall; ctx.fillRect(rect.x, rect.y + rect.h - 7, rect.w, 7);
-    if (rect.w > 200 || rect.h > 200) return;
-    switch (def.scene) {
-      case "marinaRoom": case "alisaRoom": case "anyaRoom":
-        ctx.fillStyle = theme.accent; ctx.fillRect(rect.x + 5, rect.y + 5, rect.w - 10, Math.max(6, rect.h - 16));
-        ctx.fillStyle = PALETTE.cream; ctx.fillRect(rect.x + 8, rect.y + 8, Math.min(22, rect.w - 16), 9);
+    const kind = rect.kind ?? "crate";
+    if (kind === "npc") return;
+    if (kind.startsWith("cutout:")) { this.environments.drawCutout(ctx, kind.slice(7), rect); return; }
+    const { x, y, w, h } = rect;
+    ctx.save();
+    ctx.fillStyle = "rgba(22,14,26,.28)";
+    ctx.beginPath(); ctx.ellipse(x + w / 2 + 3, y + h + 4, Math.max(8, w * .48), Math.min(12, h * .2 + 3), 0, 0, Math.PI * 2); ctx.fill();
+    switch (kind) {
+      case "wall":
+        ctx.fillStyle = theme.wall; ctx.fillRect(x, y, w, h);
+        ctx.fillStyle = theme.top; ctx.fillRect(x, y, w, Math.min(7, h));
+        ctx.fillStyle = "rgba(255,255,255,.07)"; ctx.fillRect(x + 3, y + 8, Math.max(0, w - 6), 2);
         break;
-      case "courtyard": case "park":
-        ctx.fillStyle = "#594330"; ctx.fillRect(rect.x + rect.w / 2 - 4, rect.y + rect.h / 2, 8, rect.h / 2 - 5);
-        ctx.fillStyle = "#36523c"; ctx.fillRect(rect.x + 3, rect.y + 2, rect.w - 6, rect.h * 0.65);
-        ctx.fillStyle = "#73905b"; ctx.fillRect(rect.x + 8, rect.y + 6, rect.w - 18, 8);
+      case "stage":
+        ctx.fillStyle = def.scene === "theatre" ? "#51253e" : "#58414f"; ctx.fillRect(x, y, w, h);
+        ctx.fillStyle = "#9c6d62"; ctx.fillRect(x + 5, y + h - 22, w - 10, 17);
+        ctx.strokeStyle = "rgba(255,235,210,.24)"; for (let px = x + 12; px < x + w - 8; px += 28) { ctx.beginPath(); ctx.moveTo(px, y + h - 22); ctx.lineTo(px, y + h - 5); ctx.stroke(); }
+        ctx.fillStyle = theme.accent; for (let px = x + 18; px < x + w - 10; px += 45) ctx.fillRect(px, y + 8, 12, 5);
+        this.drawText(def.scene === "theatre" ? "САХАРНАЯ ВАТА" : "ЖИВАЯ МУЗЫКА", x + w / 2, y + 35, 11, PALETTE.cream, "center");
         break;
-      case "rehearsal": case "theatre": case "workshop":
-        ctx.fillStyle = "#211b26"; ctx.fillRect(rect.x + 5, rect.y + 5, rect.w - 10, rect.h - 13);
-        ctx.fillStyle = theme.accent;
-        ctx.fillRect(rect.x + 10, rect.y + 10, Math.max(5, rect.w / 4), Math.max(5, rect.h / 4));
-        if (rect.w > 55) ctx.fillRect(rect.x + rect.w / 2 + 4, rect.y + 10, Math.max(5, rect.w / 4), Math.max(5, rect.h / 4));
+      case "tree":
+        ctx.fillStyle = "#614738"; ctx.fillRect(x + w / 2 - 6, y + h * .48, 12, h * .48);
+        ctx.fillStyle = "#314c3b"; ctx.beginPath(); ctx.arc(x + w * .5, y + h * .35, w * .4, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#52704b"; ctx.beginPath(); ctx.arc(x + w * .35, y + h * .3, w * .26, 0, Math.PI * 2); ctx.arc(x + w * .65, y + h * .24, w * .28, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#87a565"; ctx.beginPath(); ctx.arc(x + w * .36, y + h * .18, w * .14, 0, Math.PI * 2); ctx.fill();
         break;
-      case "nightStreet": case "parking": case "busRoute": case "underpass":
-        ctx.fillStyle = "#26303d"; ctx.fillRect(rect.x + 8, rect.y + 6, rect.w - 16, Math.max(7, rect.h / 3));
-        ctx.fillStyle = "#171c26";
-        ctx.fillRect(rect.x + 6, rect.y + rect.h - 5, 12, 6); ctx.fillRect(rect.x + rect.w - 18, rect.y + rect.h - 5, 12, 6);
-        ctx.fillStyle = theme.accent; ctx.fillRect(rect.x + rect.w - 9, rect.y + rect.h - 14, 5, 4);
+      case "bench":
+        ctx.fillStyle = "#38333a"; ctx.fillRect(x + 10, y + 12, 5, h - 5); ctx.fillRect(x + w - 15, y + 12, 5, h - 5);
+        ctx.fillStyle = "#865d47"; ctx.fillRect(x, y + 3, w, 9); ctx.fillRect(x, y + 17, w, 9);
+        ctx.fillStyle = "#c08a64"; ctx.fillRect(x + 2, y + 4, w - 4, 2); ctx.fillRect(x + 2, y + 18, w - 4, 2);
         break;
-      case "garage": case "repairGarage":
-        ctx.strokeStyle = theme.accent; ctx.lineWidth = 3;
-        ctx.beginPath(); ctx.moveTo(rect.x + 5, rect.y + 5); ctx.lineTo(rect.x + rect.w - 5, rect.y + rect.h - 9); ctx.moveTo(rect.x + rect.w - 5, rect.y + 5); ctx.lineTo(rect.x + 5, rect.y + rect.h - 9); ctx.stroke();
+      case "speaker":
+        ctx.fillStyle = "#211b27"; ctx.beginPath(); ctx.roundRect(x, y, w, h, 5); ctx.fill();
+        ctx.strokeStyle = "#705068"; ctx.lineWidth = 2; ctx.strokeRect(x + 4, y + 4, w - 8, h - 8);
+        for (const cy of [y + h * .32, y + h * .72]) {
+          ctx.fillStyle = "#100e16"; ctx.beginPath(); ctx.arc(x + w / 2, cy, Math.min(w * .28, h * .19), 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = theme.accent; ctx.globalAlpha = .55; ctx.stroke(); ctx.globalAlpha = 1;
+        }
         break;
-      case "musicShop": case "cafe":
-        ctx.fillStyle = theme.accent;
-        for (let x = rect.x + 4; x < rect.x + rect.w - 4; x += 14) ctx.fillRect(x, rect.y + 4, 7, 8);
-        ctx.fillStyle = PALETTE.cream; ctx.fillRect(rect.x + 8, rect.y + 17, rect.w - 16, 3);
+      case "car": case "bus": {
+        const bus = kind === "bus";
+        ctx.fillStyle = bus ? "#b49b61" : def.scene === "nightStreet" ? "#6e4569" : "#526678";
+        ctx.beginPath(); ctx.roundRect(x, y + 5, w, h - 12, bus ? 8 : 16); ctx.fill();
+        ctx.fillStyle = bus ? "#dac78f" : "#7890a1"; ctx.fillRect(x + 8, y + 8, w - 16, 5);
+        ctx.fillStyle = "#202b3a"; ctx.beginPath(); ctx.roundRect(x + w * .17, y + 12, w * .66, h * .35, 4); ctx.fill();
+        ctx.strokeStyle = "#70899b"; ctx.lineWidth = 2; for (let px = x + w * .3; px < x + w * .8; px += w * .18) { ctx.beginPath(); ctx.moveTo(px, y + 13); ctx.lineTo(px, y + 12 + h * .33); ctx.stroke(); }
+        ctx.fillStyle = "#171923"; ctx.fillRect(x + 16, y + h - 12, 28, 10); ctx.fillRect(x + w - 44, y + h - 12, 28, 10);
+        ctx.fillStyle = PALETTE.yellow; ctx.fillRect(x + w - 12, y + h - 24, 7, 6);
+        if (bus) this.drawText("07 • САХАР", x + w / 2, y + h - 17, 10, "#2f3440", "center");
+        break;
+      }
+      case "workbench":
+        ctx.fillStyle = "#443a34"; ctx.fillRect(x + 12, y + 15, 9, h - 10); ctx.fillRect(x + w - 21, y + 15, 9, h - 10);
+        ctx.fillStyle = "#8b6c50"; ctx.fillRect(x, y, w, 21); ctx.fillStyle = "#b3926a"; ctx.fillRect(x + 3, y + 3, w - 6, 4);
+        ctx.strokeStyle = "#3e3834"; for (let px = x + 30; px < x + w; px += 44) { ctx.beginPath(); ctx.moveTo(px, y); ctx.lineTo(px, y + 21); ctx.stroke(); }
+        ctx.fillStyle = theme.accent; ctx.fillRect(x + 24, y - 6, 32, 5); ctx.fillRect(x + w - 62, y - 10, 5, 10);
+        break;
+      case "counter": case "shelf":
+        ctx.fillStyle = kind === "counter" ? "#6e493e" : "#4b3437"; ctx.fillRect(x, y, w, h);
+        ctx.fillStyle = "#bd8b68"; ctx.fillRect(x - 3, y, w + 6, 10);
+        ctx.fillStyle = "rgba(255,230,200,.13)"; for (let px = x + 12; px < x + w - 8; px += 44) ctx.fillRect(px, y + 18, 30, Math.max(8, h - 28));
+        if (kind === "shelf") { ctx.fillStyle = theme.accent; for (let px = x + 10; px < x + w - 10; px += 18) ctx.fillRect(px, y + 13, 9, 18); }
+        else if (def.scene === "cafe") { this.drawText("КАФЕ", x + w / 2, y + 45, 13, "#f6d2aa", "center"); }
+        break;
+      case "table":
+        ctx.fillStyle = "#4a3433"; ctx.fillRect(x + w / 2 - 5, y + 20, 10, h - 18);
+        ctx.fillStyle = "#b78160"; ctx.beginPath(); ctx.ellipse(x + w / 2, y + 20, w / 2, 22, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#ead5b7"; ctx.fillRect(x + w / 2 - 5, y + 11, 10, 8); ctx.fillStyle = "#7c4b43"; ctx.fillRect(x + w / 2 - 3, y + 8, 6, 4);
+        break;
+      case "fountain":
+        ctx.fillStyle = "#8f9188"; ctx.beginPath(); ctx.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#5f9e9c"; ctx.beginPath(); ctx.ellipse(x + w / 2, y + h / 2, w * .42, h * .39, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = "#c2e2d3"; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x + w / 2, y + h / 2); ctx.quadraticCurveTo(x + w / 2 - 20, y + 20 + Math.sin(this.time * 3) * 3, x + w / 2 - 35, y + h / 2); ctx.moveTo(x + w / 2, y + h / 2); ctx.quadraticCurveTo(x + w / 2 + 20, y + 20, x + w / 2 + 35, y + h / 2); ctx.stroke();
+        break;
+      case "busStop":
+        ctx.fillStyle = "rgba(117,166,177,.28)"; ctx.fillRect(x + 8, y + 13, w - 16, h - 13);
+        ctx.strokeStyle = "#adc2bd"; ctx.lineWidth = 5; ctx.strokeRect(x + 5, y + 8, w - 10, h - 8);
+        ctx.fillStyle = "#46545a"; ctx.fillRect(x - 4, y, w + 8, 12);
+        ctx.fillStyle = "#f1c7dc"; ctx.fillRect(x + 15, y + 20, 42, 28); this.drawText("07", x + 36, y + 40, 12, "#443248", "center");
+        break;
+      case "column":
+        ctx.fillStyle = "#31414a"; ctx.fillRect(x + 5, y, w - 10, h);
+        ctx.fillStyle = "#63818a"; ctx.fillRect(x + 9, y, 7, h); ctx.fillStyle = "#24323b"; ctx.fillRect(x, y, w, 9); ctx.fillRect(x, y + h - 9, w, 9);
+        break;
+      case "facade":
+        ctx.fillStyle = "#262638"; ctx.fillRect(x, y, w, h); ctx.fillStyle = "#3d4058"; ctx.fillRect(x, y, w, 8);
+        for (let px = x + 16; px < x + w - 22; px += 58) { ctx.fillStyle = "#172433"; ctx.fillRect(px, y + 23, 36, 35); ctx.fillStyle = "rgba(255,145,200,.35)"; ctx.fillRect(px + 4, y + 27, 28, 4); }
+        break;
+      case "planter":
+        ctx.fillStyle = "#8b6254"; ctx.beginPath(); ctx.roundRect(x, y + h * .45, w, h * .5, 7); ctx.fill();
+        ctx.fillStyle = "#4e7657"; for (let i = 0; i < 7; i++) { ctx.beginPath(); ctx.ellipse(x + 15 + i * 12, y + h * .4 - (i % 3) * 9, 14, 25, (i - 3) * .15, 0, Math.PI * 2); ctx.fill(); }
+        break;
+      default:
+        ctx.fillStyle = "#76563f"; ctx.fillRect(x, y, w, h); ctx.fillStyle = "#aa8056"; ctx.fillRect(x + 4, y + 4, w - 8, h - 8);
+        ctx.strokeStyle = "#513d34"; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(x + 5, y + 5); ctx.lineTo(x + w - 5, y + h - 5); ctx.moveTo(x + w - 5, y + 5); ctx.lineTo(x + 5, y + h - 5); ctx.stroke();
         break;
     }
+    ctx.restore();
   }
 
   private drawExit(x: number, y: number, open: boolean): void {
@@ -1105,12 +1180,17 @@ export class CottonCandyGame {
 
   private drawNpc(x: number, y: number, character: CharacterId): void {
     const ctx = this.ctx;
-    ctx.fillStyle = "#241a28"; ctx.fillRect(x - 9, y - 7, 18, 22);
-    ctx.fillStyle = "#d5a082"; ctx.fillRect(x - 7, y - 20, 14, 13);
-    ctx.fillStyle = character === "zhenya" ? "#d7b35d" : "#71452f"; ctx.fillRect(x - 8, y - 23, 16, 7);
-    ctx.fillStyle = PALETTE.cream; ctx.fillRect(x + 12, y - 31, 12, 12);
-    ctx.fillStyle = PALETTE.ink; ctx.fillRect(x + 17, y - 28, 2, 6);
-    this.drawText("NPC", x, y + 25, 6, PALETTE.cream, "center");
+    ctx.save(); ctx.translate(x, y);
+    ctx.fillStyle = "rgba(20,12,24,.25)"; ctx.beginPath(); ctx.ellipse(0, 4, 14, 5, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#241a28"; ctx.fillRect(-9, -12, 7, 15); ctx.fillRect(3, -12, 7, 15);
+    ctx.fillStyle = character === "zhenya" ? "#5e604e" : "#624158"; ctx.fillRect(-12, -43, 24, 32);
+    ctx.fillStyle = "#d5a082"; ctx.fillRect(-9, -59, 18, 18);
+    ctx.fillStyle = character === "zhenya" ? "#d7b35d" : "#71452f"; ctx.fillRect(-10, -63, 20, 9); ctx.fillRect(-11, -57, 4, 12);
+    ctx.fillStyle = PALETTE.ink; ctx.fillRect(-5, -52, 2, 2); ctx.fillRect(4, -52, 2, 2);
+    ctx.fillStyle = PALETTE.cream; ctx.fillRect(14, -72, 17, 17); ctx.fillRect(14, -56, 4, 5);
+    ctx.fillStyle = PALETTE.ink; ctx.fillRect(21, -68, 3, 9);
+    ctx.restore();
+    this.drawText("NPC", x, y + 20, 6, PALETTE.cream, "center");
   }
 
   private drawTask(task: TaskObject, def: LevelDef): void {
@@ -1244,7 +1324,7 @@ export class CottonCandyGame {
     const bob = player.moving ? Math.abs(Math.sin(player.walkTime)) * 3 : Math.sin(this.time * 2) * 0.6;
     const rotation = character === "zhenya" ? -0.13 * pulse : character === "marina" ? Math.sin(progress * Math.PI * 5) * 0.045 * pulse : 0;
     const scaleY = character === "anya" ? 1 - pulse * 0.13 : character === "alisa" ? 1 + pulse * 0.08 : 1;
-    const spriteHeight = level.def.stage === "home" ? GAME_CONFIG.HOME_PLAYER_HEIGHT : 57;
+    const spriteHeight = level.def.stage === "home" ? GAME_CONFIG.HOME_PLAYER_HEIGHT : GAME_CONFIG.PLAYER_HEIGHT;
     if (player.energy >= 100) {
       ctx.globalAlpha = 0.12 + Math.sin(this.time * 7) * 0.05; ctx.fillStyle = PALETTE.yellow;
       ctx.fillRect(player.x - spriteHeight * 0.35, player.y - spriteHeight * 0.74, spriteHeight * 0.7, spriteHeight); ctx.globalAlpha = 1;
@@ -1469,6 +1549,8 @@ export class CottonCandyGame {
     const ctx = this.ctx;
     const width = height * image.naturalWidth / image.naturalHeight;
     ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
     ctx.translate(Math.round(x), Math.round(feetY));
     if (flip) ctx.scale(-1, 1);
     if (rotation) ctx.rotate(rotation);
@@ -1571,10 +1653,15 @@ export class CottonCandyGame {
       damage: () => this.damagePlayer(1, 0),
       charge: () => { this.player.energy = 100; },
       teleport: (x: number, y: number) => { this.player.x = x; this.player.y = y; this.player.prevX = x; this.player.prevY = y; },
+      presentation: () => { this.barkTime = 0; this.player.invulnerable = 999; },
       defeatBoss: () => { if (this.level?.boss) this.level.boss.active = false; },
       snapshot: () => ({
         mode: this.mode,
         level: this.level?.def.id ?? null,
+        player: { x: this.player.x, y: this.player.y, hearts: this.player.hearts },
+        world: this.level ? { width: this.level.worldWidth, height: this.level.worldHeight } : null,
+        obstacles: this.level?.obstacles.map((rect) => ({ ...rect })) ?? [],
+        enemies: this.level?.enemies.map((enemy) => ({ x: enemy.x, y: enemy.y, homeX: enemy.homeX, homeY: enemy.homeY, kind: enemy.kind, alive: enemy.alive })) ?? [],
         collected: this.level?.collected ?? 0,
         required: this.level?.def.items.length ?? 0,
         items: this.level?.items.map((item) => ({ key: item.key, x: item.x, y: item.y, note: item.note, collected: item.collected })) ?? [],
