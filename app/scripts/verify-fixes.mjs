@@ -46,7 +46,7 @@ delayBackground = false;
 await page.waitForTimeout(2200);
 
 const npcShots = [
-  ["m1-npc", "marina", 0, 190, 370, "cat.png"],
+  ["m1-npc", "marina", 0, 190, 370, "brother.png"],
   ["m2-npc", "marina", 1, 220, 175, "musician.png"],
   ["z1-npc", "zhenya", 0, 160, 440, "neighbor.png"],
   ["z2-npc", "zhenya", 1, 260, 180, "seller.png"],

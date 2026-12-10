@@ -9,12 +9,17 @@ const DIST = join(ROOT, "dist");
 const OUT = join(ROOT, "../integration-work/walkthrough");
 await mkdir(OUT, { recursive: true });
 const requested = process.argv.find((arg) => arg.startsWith("--only="))?.slice(7).split(",");
-const levels = [
+const allLevels = [
   ["marina", 0, "m1"], ["marina", 1, "m2"], ["marina", 2, "m3"], ["marina", 3, "m4"],
   ["zhenya", 0, "z1"], ["zhenya", 1, "z2"], ["zhenya", 2, "z3"], ["zhenya", 3, "z4"],
   ["alisa", 0, "a1"], ["alisa", 1, "a2"], ["alisa", 2, "a3"], ["alisa", 3, "a4"],
   ["anya", 0, "n1"], ["anya", 1, "n2"], ["anya", 2, "n3"], ["anya", 3, "n4"],
-].filter(([, , id]) => !requested || requested.includes(id));
+];
+const levels = allLevels.filter(([, , id]) => !requested || requested.includes(id));
+if (!levels.length) throw new Error("Не выбран ни один уровень");
+const firstLevelIndex = allLevels.findIndex(([, , id]) => id === levels[0][2]);
+const seededLevels = allLevels.slice(0, firstLevelIndex);
+const resultFile = requested ? `results-${levels[0][2]}-${levels[levels.length - 1][2]}.json` : "results.json";
 const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png", ".webp": "image/webp", ".json": "application/json" };
 const server = createServer(async (req, res) => {
   try {
@@ -29,6 +34,14 @@ const server = createServer(async (req, res) => {
 await new Promise((done) => server.listen(0, "127.0.0.1", done));
 const browser = await chromium.launch({ headless: true });
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+if (seededLevels.length) {
+  const seededIds = seededLevels.map(([, , id]) => id);
+  await page.addInitScript((ids) => {
+    const notes = ids.flatMap((id) => [0, 1, 2].map((index) => `${id}:note:${index}`));
+    localStorage.setItem("game.cotton-candy.save", JSON.stringify({ version: 1, completed: ids, notes, bestConcert: 0, selected: "marina" }));
+  }, seededIds);
+  console.log(`Начальное сохранение серии: ${seededIds.length * 3}/48 нот`);
+}
 const errors = [];
 const results = [];
 page.on("console", (message) => { if (message.type() === "error") errors.push(message.text()); });
@@ -251,13 +264,15 @@ try {
     results.push({ level: id, ok: true, checks, seconds: Number(((Date.now() - started) / 1000).toFixed(1)) });
     console.log(`${id}: ПРОЙДЕН, ${results[results.length - 1].seconds} c`);
   }
+  const finalNotes = (await snapshot()).save.notes;
+  if ((!requested || levels[levels.length - 1][2] === "n4") && finalNotes !== 48) throw new Error(`После полного прохождения собрано ${finalNotes}/48 нот`);
   if (errors.length) throw new Error(`Ошибки браузера: ${errors.join(" | ")}`);
-  await writeFile(join(OUT, "results.json"), JSON.stringify({ results, errors }, null, 2));
-  console.log(`\nWALKTHROUGH OK: ${results.length} уровней пройдены клавишами без телепортов`);
+  await writeFile(join(OUT, resultFile), JSON.stringify({ results, errors, finalNotes, seededNotes: seededLevels.length * 3 }, null, 2));
+  console.log(`\nWALKTHROUGH OK: ${results.length} уровней пройдены клавишами без телепортов; ноты ${finalNotes}/48`);
 } catch (error) {
   const snap = await snapshot().catch(() => null);
   await page.locator("#game-canvas").screenshot({ path: join(OUT, "failure.png") }).catch(() => {});
-  await writeFile(join(OUT, "results.json"), JSON.stringify({ results, errors, failure: String(error), snapshot: snap }, null, 2));
+  await writeFile(join(OUT, resultFile), JSON.stringify({ results, errors, failure: String(error), snapshot: snap, seededNotes: seededLevels.length * 3 }, null, 2));
   console.error(error);
   process.exitCode = 1;
 } finally {

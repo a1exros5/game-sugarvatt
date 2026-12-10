@@ -64,7 +64,7 @@ export const LEVEL_LAYOUTS: Record<string, LevelLayout> = {
     items: [{ x: 290, y: 180 }, { x: 290, y: 370 }, { x: 820, y: 360 }],
     notes: [{ x: 180, y: 290 }, { x: 540, y: 480 }, { x: 840, y: 90 }],
     tasks: [],
-    enemies: [{ x: 350, y: 300, kind: "chaser" }, { x: 750, y: 350, kind: "patrol" }, { x: 760, y: 100, kind: "shooter" }],
+    enemies: [{ x: 350, y: 300, kind: "chaser" }, { x: 750, y: 350, kind: "patrol" }, { x: 770, y: 100, kind: "shooter" }],
     pads: [{ x: 400, y: 190 }, { x: 480, y: 390 }, { x: 760, y: 170 }], boss: { x: 650, y: 260 },
   },
   m4: {
@@ -218,7 +218,7 @@ export const LEVEL_LAYOUTS: Record<string, LevelLayout> = {
     ],
     items: [{ x: 370, y: 280 }, { x: 540, y: 180 }, { x: 850, y: 340 }],
     notes: [{ x: 110, y: 360 }, { x: 600, y: 470 }, { x: 880, y: 150 }], tasks: [],
-    enemies: [{ x: 280, y: 300, kind: "chaser" }, { x: 740, y: 320, kind: "patrol" }, { x: 610, y: 160, kind: "shooter" }],
+    enemies: [{ x: 280, y: 300, kind: "chaser" }, { x: 740, y: 320, kind: "patrol" }, { x: 610, y: 170, kind: "shooter" }],
     pads: [{ x: 350, y: 180 }, { x: 460, y: 370 }, { x: 830, y: 220 }], boss: { x: 600, y: 270 },
   },
   n4: {

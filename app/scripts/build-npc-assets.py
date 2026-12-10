@@ -126,7 +126,7 @@ def person(name, skin, hair, jacket, shirt, pants, style):
         p.rectangle((23, 8, 41, 12), fill=skin)
         p.polygon([(21, 28), (26, 31), (32, 34), (39, 31), (44, 27), (41, 36), (34, 40), (25, 36)], fill=hair)
         p.rectangle((27, 32, 38, 35), fill="#c4b7ad")
-    elif style == "neighbor":
+    elif style in ("neighbor", "brother"):
         p.polygon([(17, 19), (18, 9), (23, 10), (24, 4), (30, 7), (35, 3), (39, 7), (45, 6), (48, 15), (45, 27), (41, 18), (36, 14), (30, 17), (24, 14), (22, 29)], fill=hair)
         p.rectangle((18, 24, 22, 35), fill=hair)
     elif style == "seller":
@@ -183,12 +183,18 @@ def person(name, skin, hair, jacket, shirt, pants, style):
         p.line([(51, 55), (56, 40)], fill=INK, width=5)
         p.line([(51, 55), (56, 40)], fill="#a9b2b3", width=2)
         p.rectangle((53, 36, 59, 42), outline=INK, width=2)
-    elif style == "neighbor":
+    elif style in ("neighbor", "brother"):
         for y in (42, 48):
             p.line([(27, y), (38, y)], fill="#d9c99d", width=2)
-        p.rectangle((49, 49, 57, 58), fill="#d9c99d", outline=INK, width=2)
-        p.rectangle((56, 51, 60, 56), outline=INK, width=2)
-        p.line([(52, 46), (52, 42)], fill=CREAM, width=1)
+        if style == "neighbor":
+            p.rectangle((49, 49, 57, 58), fill="#d9c99d", outline=INK, width=2)
+            p.rectangle((56, 51, 60, 56), outline=INK, width=2)
+            p.line([(52, 46), (52, 42)], fill=CREAM, width=1)
+        else:
+            p.polygon([(47, 49), (57, 47), (60, 53), (50, 56)], fill=INK)
+            p.polygon([(48, 49), (57, 48), (59, 50), (49, 52)], fill="#f2cf82")
+            p.line([(50, 52), (58, 51)], fill="#82a86b", width=2)
+            p.line([(51, 54), (58, 53)], fill="#d98359", width=1)
     elif style == "driver":
         p.ellipse((48, 56, 54, 62), outline="#d7b45f", width=2)
         p.line([(53, 59), (58, 64)], fill="#d7b45f", width=2)
@@ -202,6 +208,7 @@ people = [
     person("musician", "#d99a78", "#29354a", "#3f8d86", "#f0a2bc", "#303448", "musician"),
     person("technician", "#c98d6d", "#72645f", "#ba673c", "#3c4650", "#34343d", "technician"),
     person("neighbor", "#e1ad88", "#70452f", "#66744c", "#77635b", "#4d3d3b", "neighbor"),
+    person("brother", "#e6b08c", "#4c342d", "#7b4f68", "#526b67", "#3d3b4d", "brother"),
     person("seller", "#b9785f", "#302631", "#e2d2b6", "#f1e2c8", "#463642", "seller"),
     person("guard", "#9c684f", "#241f29", "#304a68", "#263c57", "#243348", "guard"),
     person("driver", "#d4a07b", "#5a4438", "#526577", "#9a4c58", "#343b48", "driver"),
@@ -212,4 +219,20 @@ for index, sprite in enumerate(people):
 preview = ROOT.parent / "integration-work" / "npc-lineup.png"
 preview.parent.mkdir(parents=True, exist_ok=True)
 lineup.resize((lineup.width * 4, lineup.height * 4), Image.Resampling.NEAREST).save(preview)
-print("NPC assets built: cat, amp, musician, technician, neighbor, seller, guard, driver")
+
+# Иконка задания «Покормить брата»: тарелка, сэндвич и стакан молока.
+food = Image.new("RGBA", (32, 32), (0, 0, 0, 0))
+f = ImageDraw.Draw(food)
+f.ellipse((2, 19, 25, 29), fill=INK)
+f.ellipse((4, 20, 23, 27), fill="#d9c9c2")
+f.ellipse((7, 21, 21, 25), fill="#8d6c72")
+f.polygon([(5, 9), (19, 5), (24, 13), (10, 18)], fill=INK)
+f.polygon([(6, 9), (19, 6), (23, 9), (9, 13)], fill="#f2cf82")
+f.polygon([(9, 13), (23, 10), (23, 13), (10, 16)], fill="#82a86b")
+f.line([(11, 16), (22, 14)], fill="#d98359", width=2)
+f.polygon([(8, 15), (23, 12), (22, 16), (10, 19)], fill="#e8bd7d")
+f.rectangle((23, 15, 30, 27), fill=INK)
+f.rectangle((24, 16, 29, 25), fill="#e8f0e8")
+f.rectangle((25, 13, 29, 17), fill="#f06aa9")
+food.resize((128, 128), Image.Resampling.NEAREST).save(ROOT / "public" / "assets" / "tasks" / "brother-food.png")
+print("NPC assets built: brother, cat, amp, musician, technician, neighbor, seller, guard, driver")

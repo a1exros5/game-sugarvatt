@@ -1,4 +1,4 @@
-import { type LevelDef } from "./content";
+import { NOTE_KEYS, type LevelDef } from "./content";
 import { approvedLayout } from "./approved-layouts";
 import type { Enemy, Item, LevelRuntime, Rect, SwitchPad, TaskObject } from "./types";
 
@@ -48,13 +48,31 @@ export function generateLevel(def: LevelDef, collectedNotes: string[]): LevelRun
     x: point.x, y: point.y, name: def.items[index], key: `${def.id}:item:${index}`,
     note: false, collected: false, phase: random() * Math.PI * 2,
   }));
+  const savedNotes = new Set(collectedNotes.filter((key) => NOTE_KEYS.includes(key)));
   for (let index = 0; index < layout.notes.length; index++) {
     const point = layout.notes[index];
     const key = `${def.id}:note:${index}`;
     items.push({
       x: point.x, y: point.y, name: "Сахарная нота", key, note: true,
-      collected: collectedNotes.includes(key), phase: random() * Math.PI * 2,
+      collected: savedNotes.has(key), phase: random() * Math.PI * 2,
     });
+  }
+
+  // Repair a legacy 47/48 save without creating a 49th note. The final route
+  // remains playable, so this recovery pickup is always on the critical path.
+  const finalNotesCollected = [0, 1, 2].every((index) => savedNotes.has(`n4:note:${index}`));
+  if (def.id === "n4" && savedNotes.size === NOTE_KEYS.length - 1 && finalNotesCollected) {
+    const missingKey = NOTE_KEYS.find((key) => !savedNotes.has(key));
+    const candidates = [
+      { x: layout.spawn.x + 44, y: layout.spawn.y }, { x: layout.spawn.x - 44, y: layout.spawn.y },
+      { x: layout.spawn.x, y: layout.spawn.y + 44 }, { x: layout.spawn.x, y: layout.spawn.y - 44 },
+    ];
+    const point = candidates.find((candidate) =>
+      candidate.x >= 36 && candidate.y >= 36 && candidate.x <= layout.width - 36 && candidate.y <= layout.height - 36 &&
+      obstacles.every((rect) => !circleRect(candidate.x, candidate.y, 12, rect)),
+    );
+    if (!missingKey || !point) throw new Error("No safe position for the recovery note");
+    items.push({ x: point.x, y: point.y, name: "Запасная сахарная нота", key: missingKey, note: true, collected: false, phase: random() * Math.PI * 2 });
   }
 
   const tasks: TaskObject[] = layout.tasks.map((point, index) => ({
@@ -63,7 +81,7 @@ export function generateLevel(def: LevelDef, collectedNotes: string[]): LevelRun
   const enemies: Enemy[] = layout.enemies.map((point, index) => ({
     x: point.x, y: point.y, homeX: point.x, homeY: point.y, vx: 0, vy: 0,
     kind: point.kind, hp: point.kind === "blocker" ? 2 : 1, alive: true, stun: 0,
-    attackClock: 1 + random() * 1.5, phase: random() * Math.PI * 2, spotted: false,
+    attackClock: 1 + random() * 1.5, phase: random() * Math.PI * 2, spotted: false, walkTime: random() * 2,
   }));
   const switches: SwitchPad[] = (layout.pads ?? []).map((point) => ({ ...point, active: false, pulse: 0 }));
 
@@ -88,14 +106,26 @@ export function circleRect(x: number, y: number, radius: number, rect: Rect): bo
 }
 
 export function moveWithCollisions(body: { x: number; y: number }, dx: number, dy: number, radius: number, obstacles: Rect[]): void {
-  body.x += dx;
-  for (const rect of obstacles) {
-    if (!circleRect(body.x, body.y, radius, rect)) continue;
-    body.x = dx > 0 ? rect.x - radius : rect.x + rect.w + radius;
+  // A zero axis must never resolve a collision: doing so used to eject the body
+  // sideways at furniture corners and occasionally beyond the outer wall.
+  if (dx !== 0) {
+    body.x += dx;
+    for (const rect of obstacles) {
+      if (!circleRect(body.x, body.y, radius, rect)) continue;
+      body.x = dx > 0 ? rect.x - radius : rect.x + rect.w + radius;
+    }
   }
-  body.y += dy;
-  for (const rect of obstacles) {
-    if (!circleRect(body.x, body.y, radius, rect)) continue;
-    body.y = dy > 0 ? rect.y - radius : rect.y + rect.h + radius;
+  if (dy !== 0) {
+    body.y += dy;
+    for (const rect of obstacles) {
+      if (!circleRect(body.x, body.y, radius, rect)) continue;
+      body.y = dy > 0 ? rect.y - radius : rect.y + rect.h + radius;
+    }
   }
+}
+
+export function keepInsideWorld(body: { x: number; y: number }, radius: number, width: number, height: number): void {
+  const edge = 24 + radius;
+  body.x = Math.max(edge, Math.min(width - edge, body.x));
+  body.y = Math.max(edge, Math.min(height - edge, body.y));
 }

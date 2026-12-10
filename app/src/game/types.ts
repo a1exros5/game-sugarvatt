@@ -23,7 +23,7 @@ export interface Enemy {
   x: number; y: number; homeX: number; homeY: number;
   vx: number; vy: number; kind: EnemyKind; hp: number;
   alive: boolean; stun: number; attackClock: number; phase: number;
-  spotted: boolean;
+  spotted: boolean; walkTime: number;
 }
 
 export interface TaskObject {

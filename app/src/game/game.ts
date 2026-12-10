@@ -8,7 +8,7 @@ import { NPC_SPRITES, npcHeight, npcPath } from "./npcs";
 import { loadSave, resetSave, writeSave } from "./save";
 import { SpriteLibrary, type HeroPose } from "./sprites";
 import type { ConcertRuntime, Enemy, GameMode, Item, Particle, Player, Projectile, Rect, SaveData, TaskObject, UiButton } from "./types";
-import { circleRect, generateLevel, moveWithCollisions, playerSpawn } from "./world";
+import { circleRect, generateLevel, keepInsideWorld, moveWithCollisions, playerSpawn } from "./world";
 
 const THEMES: Record<SceneId, { floor: string; tile: string; wall: string; top: string; accent: string }> = {
   marinaRoom: { floor: "#745444", tile: "#7d5c49", wall: "#3b2930", top: "#a9785e", accent: "#ffd0dc" },
@@ -77,6 +77,11 @@ export class CottonCandyGame {
     });
     for (const level of LEVELS) this.environments.preload(level.scene);
     for (const sprite of new Set(Object.values(NPC_SPRITES))) this.sprites.get(`assets/npcs/${sprite}.png`);
+    for (const character of CHARACTERS) {
+      for (const kind of ["chaser", "patrol", "shooter", "blocker"]) {
+        for (const pose of ["walk-a", "walk-b"]) this.sprites.get(`assets/enemies/${character.id}-${kind}-${pose}.png`);
+      }
+    }
     for (let i = 0; i < GAME_CONFIG.MAX_PROJECTILES; i++) this.projectiles.push({ active: false, x: 0, y: 0, vx: 0, vy: 0, life: 0, hostile: true, color: "#fff", size: 3 });
     for (let i = 0; i < GAME_CONFIG.MAX_PARTICLES; i++) this.particles.push({ active: false, x: 0, y: 0, vx: 0, vy: 0, life: 0, maxLife: 0, color: "#fff", size: 2 });
     this.loop = new GameLoop({ update: (dt) => this.update(dt), render: () => this.render() });
@@ -285,6 +290,7 @@ export class CottonCandyGame {
       level.hintClock = 0;
       const radius = level.def.stage === "home" ? GAME_CONFIG.HOME_PLAYER_RADIUS : GAME_CONFIG.PLAYER_RADIUS;
       moveWithCollisions(player, dx, dy, radius, level.obstacles);
+      keepInsideWorld(player, radius, level.worldWidth, level.worldHeight);
     }
 
     if (this.input.consumeAction("ability") && player.abilityCooldown <= 0) this.useAbility();
@@ -530,7 +536,10 @@ export class CottonCandyGame {
       enemy.stun = Math.max(0, enemy.stun - dt);
       enemy.attackClock -= dt;
       if (enemy.stun > 0) {
+        const beforeX = enemy.x, beforeY = enemy.y;
         moveWithCollisions(enemy, enemy.vx * dt, enemy.vy * dt, 8, level.obstacles);
+        keepInsideWorld(enemy, 8, level.worldWidth, level.worldHeight);
+        enemy.walkTime += Math.hypot(enemy.x - beforeX, enemy.y - beforeY) * 0.2;
         enemy.vx *= 0.88; enemy.vy *= 0.88;
         continue;
       }
@@ -574,7 +583,11 @@ export class CottonCandyGame {
           enemy.attackClock = 2.8;
         }
       }
+      const beforeX = enemy.x, beforeY = enemy.y;
       moveWithCollisions(enemy, vx * dt, vy * dt, 8, level.obstacles);
+      keepInsideWorld(enemy, 8, level.worldWidth, level.worldHeight);
+      enemy.walkTime += Math.hypot(enemy.x - beforeX, enemy.y - beforeY) * 0.2;
+      enemy.vx = vx; enemy.vy = vy;
       if (distance < 18) this.damagePlayer(dx / distance, dy / distance);
     }
   }
@@ -649,6 +662,7 @@ export class CottonCandyGame {
     this.audio.sfx("hit");
     const radius = this.level?.def.stage === "home" ? GAME_CONFIG.HOME_PLAYER_RADIUS : GAME_CONFIG.PLAYER_RADIUS;
     moveWithCollisions(player, nx * 15, ny * 15, radius, this.level?.obstacles ?? []);
+    if (this.level) keepInsideWorld(player, radius, this.level.worldWidth, this.level.worldHeight);
     this.burst(player.x, player.y, PALETTE.red, 15);
   }
 
@@ -1233,7 +1247,8 @@ export class CottonCandyGame {
   private taskIcon(task: TaskObject, def: LevelDef): string {
     const name = task.name.toLowerCase();
     let icon = "gear";
-    if (name.includes("кот")) icon = "cat-food";
+    if (name.includes("брат")) icon = "brother-food";
+    else if (name.includes("кот")) icon = "cat-food";
     else if (name.includes("чайник")) icon = "kettle";
     else if (name.includes("штор")) icon = "curtains";
     else if (name.includes("кейс") || name.includes("чехол") || name.includes("ремень") || name.includes("колёс")) icon = "guitar-case";
@@ -1322,7 +1337,8 @@ export class CottonCandyGame {
     const ctx = this.ctx;
     const { x, y, kind, stun, phase } = enemy;
     const height = { chaser: 56, patrol: 58, shooter: 58, blocker: 64 }[kind];
-    const wobble = Math.sin(this.time * (kind === "patrol" ? 5 : 8) + phase) * 1.5;
+    const moving = Math.hypot(enemy.vx, enemy.vy) > 2;
+    const step = moving ? Math.floor(enemy.walkTime) % 2 : 0;
     const attacking = (kind === "shooter" || kind === "blocker") && enemy.attackClock > 0 && enemy.attackClock < 0.42 && stun <= 0;
     ctx.save();
     if (stun > 0 || attacking) {
@@ -1333,7 +1349,10 @@ export class CottonCandyGame {
     ctx.restore();
     const flip = enemy.vx < -1;
     const squash = stun > 0 ? 0.94 + Math.sin(this.time * 18) * 0.04 : 1;
-    this.sprites.draw(ctx, `assets/enemies/${character}-${kind}.png`, x, y + 15 + wobble, height, flip, 0, squash, stun > 0 ? 0.78 : 1);
+    const flightBob = kind === "shooter" ? Math.sin(this.time * 5 + phase) * 0.7 : 0;
+    const stepLift = kind !== "shooter" && moving && step ? -1 : 0;
+    const sprite = `assets/enemies/${character}-${kind}-${step ? "walk-b" : "walk-a"}.png`;
+    this.sprites.draw(ctx, sprite, x, y + 15 + flightBob + stepLift, height, flip, 0, squash, stun > 0 ? 0.78 : 1);
     this.drawText(ENEMY_NAMES[character][kind], x, y - height - 1, 5, stun > 0 ? PALETTE.green : attacking ? PALETTE.red : PALETTE.cream, "center");
     if (stun > 0) this.drawText("✦ ✦", x, y - height - 10, 7, PALETTE.yellow, "center");
     if (attacking) this.drawText("!", x, y - height - 11, 11, PALETTE.red, "center");
@@ -1375,7 +1394,8 @@ export class CottonCandyGame {
     const progress = active ? 1 - player.abilityFlash / player.abilityDuration : 0;
     const pulse = active ? Math.sin(progress * Math.PI) : 0;
     const marinaRecovery = character === "marina" && active && (progress < 0.16 || progress > 0.84);
-    const bob = player.moving ? Math.abs(Math.sin(player.walkTime)) * 3 : Math.sin(this.time * 2) * 0.6;
+    const stepBob = character === "marina" ? 1.5 : 0.8;
+    const bob = player.moving ? Math.abs(Math.sin(player.walkTime)) * stepBob : Math.sin(this.time * 2) * 0.6;
     const rotation = character === "zhenya" ? -0.13 * pulse : character === "marina" && !marinaRecovery ? (player.faceX < -0.1 ? -1 : 1) * 0.12 * pulse : 0;
     const scaleY = character === "anya" ? 1 - pulse * 0.13 : character === "alisa" ? 1 + pulse * 0.08 : 1;
     const spriteHeight = level.def.stage === "home" ? GAME_CONFIG.HOME_PLAYER_HEIGHT : GAME_CONFIG.PLAYER_HEIGHT;

@@ -1,6 +1,7 @@
 /** Independent NPC artwork; playable hero sprites are never reused for these roles. */
 export const NPC_SPRITES: Record<string, string> = {
   "Кот Барабан": "cat",
+  "Брат": "brother",
   "Усилитель": "amp",
   "Уличный музыкант": "musician",
   "Музыкант в переходе": "musician",
