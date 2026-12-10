@@ -58,7 +58,7 @@ const ART_LAYOUTS: Record<string, Partial<LevelLayout>> = {
   z1: {
     obstacles: [
       { x: 24, y: 24, w: 912, h: 20, kind: "wall" },
-      { x: 40, y: 185, w: 245, h: 125, kind: "bicycle" },
+      { x: 40, y: 185, w: 225, h: 125, kind: "bicycle" },
       { x: 300, y: 180, w: 430, h: 165, kind: "desk" }, { x: 440, y: 330, w: 115, h: 65, kind: "chair" },
       { x: 350, y: 435, w: 275, h: 275, kind: "bed" },
       { x: 260, y: 565, w: 90, h: 145, kind: "nightstand" }, { x: 625, y: 440, w: 50, h: 270, kind: "nightstand" },
@@ -144,7 +144,7 @@ const ART_LAYOUTS: Record<string, Partial<LevelLayout>> = {
     pads: [{ x: 350, y: 330 }, { x: 480, y: 430 }, { x: 800, y: 180 }], boss: { x: 620, y: 340 },
   },
   a4: {
-    npc: { x: 280, y: 200 }, exit: { x: 880, y: 280, w: 34, h: 68 },
+    spawn: { x: 280, y: 400 }, npc: { x: 280, y: 200 }, exit: { x: 880, y: 280, w: 34, h: 68 },
     obstacles: [
       { x: 75, y: 40, w: 165, h: 140, kind: "tree" }, { x: 550, y: 40, w: 170, h: 140, kind: "tree" },
       { x: 40, y: 300, w: 160, h: 190, kind: "tree" }, { x: 630, y: 300, w: 160, h: 190, kind: "tree" },
@@ -205,8 +205,27 @@ const ART_LAYOUTS: Record<string, Partial<LevelLayout>> = {
   },
 };
 
+const EXIT_LAYOUTS: Record<string, LevelLayout["exit"]> = {
+  m1: { x: 620, y: 640, w: 44, h: 82 },
+  m2: { x: 830, y: 200, w: 44, h: 82 },
+  m3: { x: 690, y: 420, w: 44, h: 82 },
+  m4: { x: 780, y: 240, w: 44, h: 82 },
+  z1: { x: 150, y: 640, w: 44, h: 82 },
+  z2: { x: 850, y: 220, w: 44, h: 82 },
+  z3: { x: 780, y: 210, w: 44, h: 82 },
+  z4: { x: 870, y: 210, w: 44, h: 82 },
+  a1: { x: 460, y: 640, w: 44, h: 82 },
+  a2: { x: 780, y: 290, w: 44, h: 82 },
+  a3: { x: 810, y: 220, w: 44, h: 82 },
+  a4: { x: 770, y: 200, w: 44, h: 82 },
+  n1: { x: 480, y: 640, w: 44, h: 82 },
+  n2: { x: 770, y: 230, w: 44, h: 82 },
+  n3: { x: 860, y: 210, w: 44, h: 82 },
+  n4: { x: 800, y: 200, w: 44, h: 82 },
+};
+
 export function approvedLayout(id: string): LevelLayout {
   const base = LEVEL_LAYOUTS[id];
   if (!base) throw new Error(`No authored layout for level ${id}`);
-  return { ...base, ...ART_LAYOUTS[id] };
+  return { ...base, ...ART_LAYOUTS[id], exit: { ...EXIT_LAYOUTS[id] } };
 }

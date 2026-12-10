@@ -74,6 +74,11 @@ export class CottonCandyGame {
       this.loadedImages++;
       if (this.loadedImages === CHARACTERS.length * 4 && this.mode === "loading") this.setMode("title");
     });
+    for (const level of LEVELS) this.environments.preload(level.scene);
+    this.sprites.get("assets/npcs/cat.png");
+    this.sprites.get("assets/npcs/amp.png");
+    this.sprites.get("assets/ui/exit-open.png");
+    this.sprites.get("assets/ui/exit-closed.png");
     for (let i = 0; i < GAME_CONFIG.MAX_PROJECTILES; i++) this.projectiles.push({ active: false, x: 0, y: 0, vx: 0, vy: 0, life: 0, hostile: true, color: "#fff", size: 3 });
     for (let i = 0; i < GAME_CONFIG.MAX_PARTICLES; i++) this.particles.push({ active: false, x: 0, y: 0, vx: 0, vy: 0, life: 0, maxLife: 0, color: "#fff", size: 2 });
     this.loop = new GameLoop({ update: (dt) => this.update(dt), render: () => this.render() });
@@ -959,7 +964,6 @@ export class CottonCandyGame {
     if (!level) { this.renderTitle(); return; }
     const ctx = this.ctx;
     const W = this.viewWidth, H = this.viewHeight;
-    const theme = THEMES[level.def.scene];
     const targetX = Math.max(0, Math.min(level.worldWidth - W, this.player.x - W / 2));
     const targetY = Math.max(0, Math.min(level.worldHeight - H, this.player.y - H / 2));
     this.camera.x += (targetX - this.camera.x) * GAME_CONFIG.CAMERA_LERP;
@@ -972,25 +976,14 @@ export class CottonCandyGame {
     ctx.translate(-camX, -camY);
     const hasEnvironment = this.environments.draw(ctx, level.def.scene, level.worldWidth, level.worldHeight);
     if (!hasEnvironment) {
-      ctx.fillStyle = theme.floor; ctx.fillRect(0, 0, level.worldWidth, level.worldHeight);
-      const startX = Math.max(0, (camX / 16 | 0) * 16);
-      const startY = Math.max(0, (camY / 16 | 0) * 16);
-      const endX = Math.min(level.worldWidth, camX + W + 16);
-      const endY = Math.min(level.worldHeight, camY + H + 16);
-      ctx.fillStyle = theme.tile;
-      for (let y = startY; y < endY; y += 16) {
-        for (let x = startX; x < endX; x += 16) {
-          if ((x / 16 + y / 16) % 2 === 0) ctx.fillRect(x, y, 16, 16);
-          if ((x * 3 + y * 5) % 128 === 0) { ctx.fillStyle = theme.accent; ctx.globalAlpha = 0.12; ctx.fillRect(x + 5, y + 6, 2, 2); ctx.globalAlpha = 1; ctx.fillStyle = theme.tile; }
-        }
-      }
-      this.drawSceneDetails(level.def);
-    }
-    if (!hasEnvironment) {
-      for (const obstacle of level.obstacles) this.drawObstacle(obstacle, level.def);
+      ctx.fillStyle = PALETTE.ink;
+      ctx.fillRect(camX, camY, W, H);
+      ctx.restore();
+      this.drawText("ЗАГРУЗКА ЛОКАЦИИ…", W / 2, H / 2, 11, PALETTE.cream, "center");
+      return;
     }
     this.drawExit(level.exit.x, level.exit.y, this.exitOpen());
-    this.drawNpc(level.npc.x, level.npc.y, level.def.char);
+    this.drawNpc(level.npc.x, level.npc.y, level.def.char, level.npc.name);
     for (const task of level.tasks) this.drawTask(task, level.def);
     for (const item of level.items) if (!item.collected) this.drawItem(item, level.def.char);
     for (const pad of level.switches) this.drawPad(pad.x, pad.y, pad.active, pad.pulse);
@@ -1199,28 +1192,43 @@ export class CottonCandyGame {
 
   private drawExit(x: number, y: number, open: boolean): void {
     const ctx = this.ctx;
-    ctx.fillStyle = open ? PALETTE.hotPink : "#483b4c";
-    ctx.fillRect(x - 4, y - 5, 42, 78);
-    ctx.fillStyle = PALETTE.ink; ctx.fillRect(x, y, 34, 68);
-    ctx.fillStyle = open ? PALETTE.yellow : "#79677b";
-    ctx.fillRect(x + 24, y + 35, 4, 4);
-    this.drawText(open ? "КЛУБ" : "ЗАКР", x + 17, y + 30, 7, open ? PALETTE.cream : "#a48ca4", "center");
-    if (open) { ctx.globalAlpha = 0.25 + Math.sin(this.time * 5) * 0.1; ctx.fillStyle = PALETTE.hotPink; ctx.fillRect(x - 8, y - 9, 50, 86); ctx.globalAlpha = 1; }
+    if (open) {
+      ctx.save();
+      ctx.globalAlpha = 0.16 + Math.sin(this.time * 5) * 0.05;
+      ctx.fillStyle = PALETTE.hotPink;
+      ctx.beginPath(); ctx.ellipse(x + 22, y + 47, 39, 55, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+    this.sprites.draw(ctx, `assets/ui/exit-${open ? "open" : "closed"}.png`, x + 22, y + 82, 82, false, 0, 1, open ? 1 : 0.82);
+    this.drawText(open ? "ВЫХОД ОТКРЫТ" : "ВЫХОД ЗАКРЫТ", x + 22, y + 96, 5.5, open ? PALETTE.yellow : PALETTE.cream, "center");
   }
 
-  private drawNpc(x: number, y: number, character: CharacterId): void {
+  private drawNpc(x: number, y: number, character: CharacterId, name: string): void {
+    const roleCharacters: Record<string, CharacterId> = {
+      "Уличный музыкант": character === "marina" ? "zhenya" : "alisa",
+      "Музыкант в переходе": "alisa",
+      "Техник": "zhenya",
+      "Сосед": "marina",
+      "Продавец": "alisa",
+      "Мастер": character === "zhenya" ? "anya" : "zhenya",
+      "Подруга": "marina",
+      "Бариста": "marina",
+      "Администратор": "anya",
+      "Охранник клуба": "zhenya",
+      "Охранник": "zhenya",
+      "Водитель": "marina",
+    };
+    const custom = name === "Кот Барабан" ? "cat" : name === "Усилитель" ? "amp" : null;
+    const path = custom ? `assets/npcs/${custom}.png` : this.sprites.heroPath(roleCharacters[name] ?? "alisa", "idle");
+    const height = custom === "cat" ? 54 : custom === "amp" ? 70 : 74;
+    this.sprites.draw(this.ctx, path, x, y + 13, height);
+    const bubbleY = y + 13 - height - 3;
     const ctx = this.ctx;
-    ctx.save(); ctx.translate(x, y);
-    ctx.fillStyle = "rgba(20,12,24,.25)"; ctx.beginPath(); ctx.ellipse(0, 4, 14, 5, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = "#241a28"; ctx.fillRect(-9, -12, 7, 15); ctx.fillRect(3, -12, 7, 15);
-    ctx.fillStyle = character === "zhenya" ? "#5e604e" : "#624158"; ctx.fillRect(-12, -43, 24, 32);
-    ctx.fillStyle = "#d5a082"; ctx.fillRect(-9, -59, 18, 18);
-    ctx.fillStyle = character === "zhenya" ? "#d7b35d" : "#71452f"; ctx.fillRect(-10, -63, 20, 9); ctx.fillRect(-11, -57, 4, 12);
-    ctx.fillStyle = PALETTE.ink; ctx.fillRect(-5, -52, 2, 2); ctx.fillRect(4, -52, 2, 2);
-    ctx.fillStyle = PALETTE.cream; ctx.fillRect(14, -72, 17, 17); ctx.fillRect(14, -56, 4, 5);
-    ctx.fillStyle = PALETTE.ink; ctx.fillRect(21, -68, 3, 9);
-    ctx.restore();
-    this.drawText("NPC", x, y + 20, 6, PALETTE.cream, "center");
+    ctx.fillStyle = PALETTE.cream;
+    ctx.fillRect(x + 18, bubbleY, 18, 17);
+    ctx.fillRect(x + 18, bubbleY + 16, 5, 5);
+    this.drawText("!", x + 27, bubbleY + 13, 11, PALETTE.ink, "center");
+    this.drawText(name.toUpperCase(), x, y + 28, 5.5, PALETTE.cream, "center");
   }
 
   private taskIcon(task: TaskObject, def: LevelDef): string {

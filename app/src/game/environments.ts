@@ -15,6 +15,10 @@ export class EnvironmentLibrary {
     return image;
   }
 
+  preload(scene: SceneId): void {
+    this.load(`room:${scene}`, `assets/environments/${scene}.webp`);
+  }
+
   private prepare(ctx: CanvasRenderingContext2D): void {
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = "high";
