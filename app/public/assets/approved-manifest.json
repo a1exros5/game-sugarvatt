@@ -1,0 +1,8 @@
+{
+  "backgrounds": 16,
+  "heroFrames": 16,
+  "enemies": 16,
+  "bosses": 4,
+  "itemIcons": 16,
+  "taskIcons": 16
+}

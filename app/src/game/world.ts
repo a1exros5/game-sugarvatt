@@ -1,9 +1,9 @@
 import { type LevelDef } from "./content";
-import { LEVEL_LAYOUTS } from "./layouts";
+import { approvedLayout } from "./approved-layouts";
 import type { Enemy, Item, LevelRuntime, Rect, SwitchPad, TaskObject } from "./types";
 
 export function playerSpawn(def: LevelDef): { x: number; y: number } {
-  const layout = LEVEL_LAYOUTS[def.id];
+  const layout = approvedLayout(def.id);
   if (!layout) throw new Error(`No authored layout for level ${def.id}`);
   return layout.spawn;
 }
@@ -26,7 +26,7 @@ export function hashText(text: string): number {
 }
 
 export function generateLevel(def: LevelDef, collectedNotes: string[]): LevelRuntime {
-  const layout = LEVEL_LAYOUTS[def.id];
+  const layout = approvedLayout(def.id);
   if (!layout) throw new Error(`No authored layout for level ${def.id}`);
   if (layout.items.length !== def.items.length || layout.notes.length !== 3 || layout.tasks.length !== def.task.names.length) {
     throw new Error(`Layout content mismatch for level ${def.id}`);

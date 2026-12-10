@@ -5,6 +5,7 @@ import { GameLoop } from "./engine";
 import { EnvironmentLibrary } from "./environments";
 import { Input } from "./input";
 import { loadSave, resetSave, writeSave } from "./save";
+import { SpriteLibrary, type HeroPose } from "./sprites";
 import type { ConcertRuntime, Enemy, GameMode, Item, Particle, Player, Projectile, Rect, SaveData, TaskObject, UiButton } from "./types";
 import { circleRect, generateLevel, moveWithCollisions, playerSpawn } from "./world";
 
@@ -39,7 +40,7 @@ export class CottonCandyGame {
   private selectedIndex = Math.max(0, CHARACTERS.findIndex((c) => c.id === this.save.selected));
   private level: ReturnType<typeof generateLevel> | null = null;
   private player: Player = this.makePlayer();
-  private images: Record<CharacterId, HTMLImageElement>;
+  private sprites = new SpriteLibrary();
   private environments = new EnvironmentLibrary();
   private loadedImages = 0;
   private camera = { x: 0, y: 0 };
@@ -69,16 +70,10 @@ export class CottonCandyGame {
     this.input = new Input(canvas);
     this.audio = new AudioSystem();
     this.syncMuteButton();
-    this.images = {} as Record<CharacterId, HTMLImageElement>;
-    for (const character of CHARACTERS) {
-      const image = new Image();
-      image.src = character.sprite;
-      image.onload = () => {
-        this.loadedImages++;
-        if (this.loadedImages === CHARACTERS.length && this.mode === "loading") this.setMode("title");
-      };
-      this.images[character.id] = image;
-    }
+    this.sprites.preloadHeroes(() => {
+      this.loadedImages++;
+      if (this.loadedImages === CHARACTERS.length * 4 && this.mode === "loading") this.setMode("title");
+    });
     for (let i = 0; i < GAME_CONFIG.MAX_PROJECTILES; i++) this.projectiles.push({ active: false, x: 0, y: 0, vx: 0, vy: 0, life: 0, hostile: true, color: "#fff", size: 3 });
     for (let i = 0; i < GAME_CONFIG.MAX_PARTICLES; i++) this.particles.push({ active: false, x: 0, y: 0, vx: 0, vy: 0, life: 0, maxLife: 0, color: "#fff", size: 2 });
     this.loop = new GameLoop({ update: (dt) => this.update(dt), render: () => this.render() });
@@ -292,25 +287,6 @@ export class CottonCandyGame {
     if (this.input.consumeAction("ability") && player.abilityCooldown <= 0) this.useAbility();
     if (this.input.consumeAction("interact")) this.interact();
 
-    for (const item of level.items) {
-      if (item.collected || Math.hypot(item.x - player.x, item.y - player.y) > 19) continue;
-      item.collected = true;
-      if (item.note) {
-        if (!this.save.notes.includes(item.key)) this.save.notes.push(item.key);
-        writeSave(this.save);
-        this.addEnergy(12);
-        level.score += 75;
-        this.say(`Сахарная нота: ${this.save.notes.length}/48`, 1.8);
-      } else {
-        level.collected++;
-        level.score += 50;
-        this.addEnergy(8);
-        this.say(`${item.name} — найдено! ${characterById(level.def.char).item}`, 2.6);
-      }
-      this.audio.sfx("pickup");
-      this.burst(item.x, item.y, item.note ? PALETTE.hotPink : PALETTE.yellow, 12);
-    }
-
     this.updateEnemies(dt);
     this.updateBoss(dt);
     this.updateProjectiles(dt);
@@ -321,10 +297,32 @@ export class CottonCandyGame {
     }
   }
 
+  private collectItem(item: Item): void {
+    const level = this.level;
+    if (!level || item.collected) return;
+    item.collected = true;
+    if (item.note) {
+      if (!this.save.notes.includes(item.key)) this.save.notes.push(item.key);
+      writeSave(this.save);
+      this.addEnergy(12);
+      level.score += 75;
+      this.say(`Сахарная нота: ${this.save.notes.length}/48`, 1.8);
+    } else {
+      level.collected++;
+      level.score += 50;
+      this.addEnergy(8);
+      this.say(`${item.name} — найдено! ${characterById(level.def.char).item}`, 2.6);
+    }
+    this.audio.sfx("pickup");
+    this.burst(item.x, item.y, item.note ? PALETTE.hotPink : PALETTE.yellow, 12);
+  }
+
   private interact(): void {
     const level = this.level;
     if (!level) return;
     const player = this.player;
+    const item = level.items.find((entry) => !entry.collected && Math.hypot(entry.x - player.x, entry.y - player.y) < 34);
+    if (item) { this.collectItem(item); return; }
     if (Math.hypot(level.npc.x - player.x, level.npc.y - player.y) < 48) {
       if (level.def.task.type === "return" && !level.returned && level.collected >= level.def.items.length) {
         level.returned = true;
@@ -592,8 +590,7 @@ export class CottonCandyGame {
     const distance = Math.hypot(dx, dy) || 1;
     if (boss.chargeTime > 0) {
       boss.chargeTime -= dt;
-      boss.x = Math.max(350, Math.min(850, boss.x + boss.vx * dt));
-      boss.y = Math.max(70, Math.min(470, boss.y + boss.vy * dt));
+      moveWithCollisions(boss, boss.vx * dt, boss.vy * dt, 22, level.obstacles);
     } else if (boss.telegraph > 0) {
       boss.telegraph -= dt;
       if (boss.telegraph <= 0) this.fireBossPattern();
@@ -671,6 +668,11 @@ export class CottonCandyGame {
       const worldHeight = this.level?.worldHeight ?? GAME_CONFIG.WORLD_HEIGHT;
       if (projectile.x < 20 || projectile.x > worldWidth - 20 || projectile.y < 20 || projectile.y > worldHeight - 20) {
         projectile.active = false; continue;
+      }
+      if (this.level?.obstacles.some((rect) => rect.kind !== "npc" && circleRect(projectile.x, projectile.y, projectile.size, rect))) {
+        projectile.active = false;
+        this.burst(projectile.x, projectile.y, projectile.color, 3);
+        continue;
       }
       if (projectile.hostile && Math.hypot(projectile.x - this.player.x, projectile.y - this.player.y) < GAME_CONFIG.PLAYER_RADIUS + projectile.size) {
         const length = Math.hypot(projectile.vx, projectile.vy) || 1;
@@ -785,8 +787,36 @@ export class CottonCandyGame {
     }
   };
 
+  private contextAction(): { action: "context:interact" | "context:ability"; label: string; enabled: boolean; selected: boolean } | null {
+    const level = this.level;
+    if (!level || this.mode !== "playing") return null;
+    const player = this.player;
+    const item = level.items.find((entry) => !entry.collected && Math.hypot(entry.x - player.x, entry.y - player.y) < 34);
+    if (item) return { action: "context:interact", label: `A — ВЗЯТЬ: ${item.name}`, enabled: true, selected: false };
+    if (Math.hypot(level.npc.x - player.x, level.npc.y - player.y) < 48) {
+      const returning = level.def.task.type === "return" && !level.returned;
+      return { action: "context:interact", label: returning ? "A — ПЕРЕДАТЬ НАХОДКИ" : "A — ПОГОВОРИТЬ", enabled: true, selected: returning && level.collected >= level.def.items.length };
+    }
+    const task = level.tasks.find((entry) => !entry.active && Math.hypot(entry.x - player.x, entry.y - player.y) < 48);
+    if (task) {
+      const ability = level.def.task.type === "ability";
+      return { action: ability ? "context:ability" : "context:interact", label: `${ability ? "B" : "A"} — ${task.name}`, enabled: !ability || player.abilityCooldown <= 0, selected: false };
+    }
+    const pad = level.switches.find((entry) => !entry.active && Math.hypot(entry.x - player.x, entry.y - player.y) < 58);
+    if (pad) return { action: "context:ability", label: player.abilityCooldown <= 0 ? "B — АКТИВИРОВАТЬ ПЭД" : "B — ПЕРЕЗАРЯДКА", enabled: player.abilityCooldown <= 0, selected: false };
+    if (level.boss?.active && Math.hypot(level.boss.x - player.x, level.boss.y - player.y) < 110) {
+      return { action: "context:ability", label: level.boss.vulnerable > 0 ? "B — УДАРИТЬ УЯЗВИМОГО" : "B — СНЯТЬ ЗАЩИТУ", enabled: player.abilityCooldown <= 0, selected: level.boss.vulnerable > 0 };
+    }
+    if (circleRect(player.x, player.y, 35, level.exit)) {
+      return { action: "context:interact", label: this.exitOpen() ? "A — ВОЙТИ В КЛУБ" : "A — ПРОВЕРИТЬ ВЫХОД", enabled: true, selected: this.exitOpen() };
+    }
+    return null;
+  }
+
   private handleUiAction(action: string): void {
-    if (action === "start" || action === "select") this.setMode("select");
+    if (action === "context:interact") this.interact();
+    else if (action === "context:ability" && this.player.abilityCooldown <= 0) this.useAbility();
+    else if (action === "start" || action === "select") this.setMode("select");
     else if (action === "title") this.setMode("title");
     else if (action === "help") { this.previousMode = this.mode; this.setMode("help"); }
     else if (action === "resume") this.setMode(this.concert ? "concert" : "playing");
@@ -841,7 +871,7 @@ export class CottonCandyGame {
   private renderLoading(): void {
     const W = this.viewWidth, H = this.viewHeight;
     this.drawText("САХАРНАЯ ВАТА", W / 2, H / 2 - 10, 20, PALETTE.hotPink, "center");
-    this.drawText(`ЗАГРУЗКА СПРАЙТОВ ${this.loadedImages}/4`, W / 2, H / 2 + 18, 9, PALETTE.cream, "center");
+    this.drawText(`ЗАГРУЗКА СПРАЙТОВ ${this.loadedImages}/16`, W / 2, H / 2 + 18, 9, PALETTE.cream, "center");
   }
 
   private renderMenuBackground(): void {
@@ -940,7 +970,7 @@ export class CottonCandyGame {
     const camY = Math.round(this.camera.y - shakeY);
     ctx.save();
     ctx.translate(-camX, -camY);
-    const hasEnvironment = level.def.stage === "home" && this.environments.draw(ctx, level.def.scene, level.worldWidth, level.worldHeight);
+    const hasEnvironment = this.environments.draw(ctx, level.def.scene, level.worldWidth, level.worldHeight);
     if (!hasEnvironment) {
       ctx.fillStyle = theme.floor; ctx.fillRect(0, 0, level.worldWidth, level.worldHeight);
       const startX = Math.max(0, (camX / 16 | 0) * 16);
@@ -956,7 +986,7 @@ export class CottonCandyGame {
       }
       this.drawSceneDetails(level.def);
     }
-    if (level.def.stage !== "home" || !hasEnvironment) {
+    if (!hasEnvironment) {
       for (const obstacle of level.obstacles) this.drawObstacle(obstacle, level.def);
     }
     this.drawExit(level.exit.x, level.exit.y, this.exitOpen());
@@ -1193,18 +1223,62 @@ export class CottonCandyGame {
     this.drawText("NPC", x, y + 20, 6, PALETTE.cream, "center");
   }
 
+  private taskIcon(task: TaskObject, def: LevelDef): string {
+    const name = task.name.toLowerCase();
+    let icon = "gear";
+    if (name.includes("кот")) icon = "cat-food";
+    else if (name.includes("чайник")) icon = "kettle";
+    else if (name.includes("штор")) icon = "curtains";
+    else if (name.includes("кейс") || name.includes("чехол") || name.includes("ремень") || name.includes("колёс")) icon = "guitar-case";
+    else if (name.includes("розетк") || name.includes("питани")) icon = "socket";
+    else if (name.includes("короб") || name.includes("ящик") || name.includes("заказ") || name.includes("номерок") || name.includes("касс")) icon = "box";
+    else if (name.includes("ботин")) icon = "boots";
+    else if (name.includes("зеркал") || name.includes("образ")) icon = "mirror";
+    else if (name.includes("холодиль")) icon = "fridge";
+    else if (name.includes("роутер") || name.includes("кроват")) icon = "router";
+    else if (name.includes("микрофон")) icon = "mic-stand";
+    else if (name.includes("неон") || name.includes("вывеск") || name.includes("указат")) icon = "neon";
+    else if (name.includes("фонар") || name.includes("свет")) icon = "spotlight";
+    else if (def.task.type === "ability") icon = task.active ? "pad-on" : "pad-off";
+    return `assets/tasks/${icon}.png`;
+  }
+
   private drawTask(task: TaskObject, def: LevelDef): void {
     const ctx = this.ctx;
     const y = task.y + Math.sin(this.time * 3 + task.index) * 1.5;
-    ctx.globalAlpha = task.active ? 0.28 : 0.18 + Math.sin(this.time * 5 + task.index) * 0.06;
+    ctx.save();
+    ctx.globalAlpha = task.active ? 0.24 : 0.18 + Math.sin(this.time * 5 + task.index) * 0.06;
     ctx.fillStyle = task.active ? PALETTE.green : PALETTE.hotPink;
-    ctx.fillRect(task.x - 18, y - 18, 36, 36); ctx.globalAlpha = 1;
-    ctx.fillStyle = task.active ? "#355d4a" : "#4a2c48"; ctx.fillRect(task.x - 12, y - 10, 24, 22);
-    ctx.fillStyle = task.active ? PALETTE.green : characterById(def.char).color;
-    ctx.fillRect(task.x - 9, y - 13, 18, 5);
+    ctx.beginPath(); ctx.arc(task.x, y, 22, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+    this.sprites.drawIcon(ctx, this.taskIcon(task, def), task.x, y, 34, task.active ? 0.48 : 1);
     const symbol = task.active ? "✓" : def.task.type === "ability" ? "B" : def.task.type === "sequence" ? String(task.index + 1) : "A";
-    this.drawText(symbol, task.x, y + 7, 9, task.active ? PALETTE.green : PALETTE.cream, "center");
-    this.drawText(task.name, task.x, y - 22, 5, task.active ? PALETTE.green : PALETTE.cream, "center");
+    ctx.fillStyle = task.active ? PALETTE.green : PALETTE.ink;
+    ctx.fillRect(task.x + 9, y + 8, 13, 13);
+    this.drawText(symbol, task.x + 15.5, y + 18, 8, task.active ? PALETTE.ink : PALETTE.cream, "center");
+    this.drawText(task.name, task.x, y - 25, 5, task.active ? PALETTE.green : PALETTE.cream, "center");
+  }
+
+  private itemIcon(item: Item, character: CharacterId): string {
+    const name = item.name.toLowerCase();
+    let icon = { marina: "drumsticks", zhenya: "pick", alisa: "microphone", anya: "battery" }[character];
+    if (name.includes("медиатор")) icon = "pick";
+    else if (name.includes("палоч")) icon = "drumsticks";
+    else if (name.includes("метроном") || name.includes("темпа")) icon = "metronome";
+    else if (name.includes("ключ")) icon = "drum-key";
+    else if (name.includes("науш")) icon = "headphones";
+    else if (name.includes("гитар")) icon = "guitar";
+    else if (name.includes("тюнер")) icon = "tuner";
+    else if (name.includes("кабел") || name.includes("катушк") || name.includes("конденсатор") || name.includes("блок питания")) icon = "cable";
+    else if (name.includes("микрофон") || name.includes("стойка")) icon = "microphone";
+    else if (name.includes("блокнот") || name.includes("список") || name.includes("куплет") || name.includes("припев") || name.includes("бридж") || name.includes("страниц") || name.includes("сет-лист")) icon = "notebook";
+    else if (name.includes("вод")) icon = "water";
+    else if (name.includes("заколк")) icon = "hairclip";
+    else if (name.includes("бас")) icon = "bass";
+    else if (name.includes("батар") || name.includes("педалборд")) icon = "battery";
+    else if (name.includes("предохран") || name.includes("струна")) icon = "fuse";
+    else if (name.includes("проезд")) icon = "bus-pass";
+    return `assets/items/${icon}.png`;
   }
 
   private drawItem(item: Item, character: CharacterId): void {
@@ -1212,101 +1286,73 @@ export class CottonCandyGame {
     const bob = Math.sin(this.time * 4 + item.phase) * 3;
     const x = Math.round(item.x), y = Math.round(item.y + bob);
     const color = characterById(character).color;
-    ctx.globalAlpha = 0.18; ctx.fillStyle = item.note ? PALETTE.hotPink : color;
-    ctx.fillRect(x - 13, y - 13, 26, 26); ctx.globalAlpha = 1;
+    ctx.save();
+    ctx.globalAlpha = 0.2; ctx.fillStyle = item.note ? PALETTE.hotPink : color;
+    ctx.beginPath(); ctx.arc(x, y, 18, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
     if (item.note) {
-      this.drawText("♪", x, y + 7, 20, PALETTE.hotPink, "center");
+      this.drawText("♪", x, y + 8, 23, PALETTE.hotPink, "center");
       return;
     }
-    const variant = item.key.charCodeAt(item.key.length - 1) % 3;
-    ctx.fillStyle = color;
-    if (character === "marina") {
-      ctx.fillRect(x - 8, y - 2, 16, 10);
-      ctx.fillStyle = PALETTE.cream; ctx.fillRect(x - 6, y - 5, 12, 4);
-      ctx.strokeStyle = PALETTE.yellow; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.moveTo(x - 8, y - 10); ctx.lineTo(x + 7, y + 7); ctx.moveTo(x + 8, y - 10); ctx.lineTo(x - 7, y + 7); ctx.stroke();
-    } else if (character === "zhenya") {
-      if (variant === 0) { ctx.beginPath(); ctx.moveTo(x, y - 9); ctx.lineTo(x - 8, y + 7); ctx.lineTo(x + 8, y + 7); ctx.closePath(); ctx.fill(); }
-      else { ctx.fillRect(x - 8, y - 6, 16, 13); ctx.fillStyle = PALETTE.ink; ctx.fillRect(x - 5, y - 3, 10, 7); ctx.fillStyle = color; ctx.fillRect(x + 6, y - 11, 3, 8); }
-    } else if (character === "alisa") {
-      if (variant === 0) { ctx.fillStyle = PALETTE.cream; ctx.fillRect(x - 7, y - 9, 14, 18); ctx.fillStyle = color; for (let i = 0; i < 3; i++) ctx.fillRect(x - 4, y - 5 + i * 4, 9, 2); }
-      else { ctx.fillRect(x - 2, y - 1, 4, 11); ctx.beginPath(); ctx.arc(x, y - 5, 6, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = PALETTE.cream; ctx.fillRect(x - 2, y - 8, 3, 3); }
-    } else {
-      ctx.fillRect(x - 8, y - 7, 16, 15); ctx.fillStyle = PALETTE.ink; ctx.fillRect(x - 5, y - 4, 10, 8); ctx.fillStyle = color; ctx.fillRect(x - 3, y - 10, 6, 3);
-      if (variant === 2) { ctx.fillStyle = PALETTE.cream; ctx.fillRect(x - 1, y - 3, 2, 6); }
-    }
-    this.drawText(item.name, x, y - 17, 5, PALETTE.cream, "center");
+    this.sprites.drawIcon(ctx, this.itemIcon(item, character), x, y, 32);
+    this.drawText(item.name, x, y - 23, 5, PALETTE.cream, "center");
   }
 
   private drawPad(x: number, y: number, active: boolean, pulse: number): void {
     const ctx = this.ctx;
+    ctx.save();
     ctx.fillStyle = active ? PALETTE.green : PALETTE.hotPink;
-    ctx.globalAlpha = active ? 0.9 : 0.45 + Math.sin(this.time * 5) * 0.15;
-    ctx.fillRect(x - 15 - pulse * 4, y - 10 - pulse * 4, 30 + pulse * 8, 20 + pulse * 8);
-    ctx.globalAlpha = 1; ctx.fillStyle = PALETTE.ink; ctx.fillRect(x - 10, y - 5, 20, 10);
-    this.drawText(active ? "✓" : "B", x, y + 4, 9, active ? PALETTE.green : PALETTE.cream, "center");
+    ctx.globalAlpha = active ? 0.32 : 0.25 + Math.sin(this.time * 5) * 0.1;
+    ctx.beginPath(); ctx.ellipse(x, y, 23 + pulse * 5, 15 + pulse * 3, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+    this.sprites.drawIcon(ctx, `assets/tasks/${active ? "pad-on" : "pad-off"}.png`, x, y, 36);
+    ctx.fillStyle = active ? PALETTE.green : PALETTE.ink;
+    ctx.fillRect(x + 10, y + 7, 13, 13);
+    this.drawText(active ? "✓" : "B", x + 16.5, y + 17, 8, active ? PALETTE.ink : PALETTE.cream, "center");
   }
 
   private drawEnemy(enemy: Enemy, character: CharacterId): void {
     const ctx = this.ctx;
     const { x, y, kind, stun, phase } = enemy;
-    const wobble = Math.sin(this.time * 8 + phase) * 2;
-    const color = characterById(character).color;
-    ctx.fillStyle = stun > 0 ? "#705879" : "#241b2b";
-    if (character === "marina") {
-      ctx.fillRect(x - 10, y - 10 + wobble, 20, 20);
-      ctx.fillRect(x - 8, y - 15 + wobble, 6, 5); ctx.fillRect(x + 2, y - 15 + wobble, 6, 5);
-      ctx.fillStyle = color; ctx.fillRect(x - 7, y - 7 + wobble, 14, 12);
-      ctx.fillStyle = PALETTE.ink; ctx.fillRect(x - 1, y - 6 + wobble, 2, 7); ctx.fillRect(x, y + wobble, 5, 2);
-    } else if (character === "zhenya") {
-      ctx.fillRect(x - 11, y - 7 + wobble, 22, 15);
-      ctx.fillRect(x + 6, y - 16 + wobble, 5, 12);
-      ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y + wobble, 7, 0, Math.PI * 2); ctx.stroke();
-      ctx.fillStyle = color; ctx.fillRect(x - 4, y - 4 + wobble, 3, 3); ctx.fillRect(x + 3, y - 4 + wobble, 3, 3);
-    } else if (character === "alisa") {
-      ctx.fillRect(x - 9, y - 14 + wobble, 18, 25);
-      ctx.fillStyle = color; ctx.fillRect(x - 6, y - 11 + wobble, 12, 14);
-      ctx.fillStyle = PALETTE.cream; ctx.globalAlpha = 0.65; ctx.fillRect(x - 4, y - 9 + wobble, 3, 9); ctx.globalAlpha = 1;
-      ctx.fillStyle = PALETTE.ink; ctx.fillRect(x - 2, y + 6 + wobble, 4, 2);
-    } else {
-      ctx.globalAlpha = 0.55; ctx.fillStyle = color;
-      ctx.fillRect(x - 18, y - 13 + wobble, 12, 12); ctx.fillRect(x + 6, y - 13 + wobble, 12, 12); ctx.globalAlpha = 1;
-      ctx.fillStyle = stun > 0 ? "#705879" : "#241b2b"; ctx.fillRect(x - 11, y - 8 + wobble, 22, 16);
-      ctx.fillRect(x + 9, y - 3 + wobble, 10, 3);
-      ctx.fillStyle = color; ctx.fillRect(x - 7, y - 4 + wobble, 4, 4); ctx.fillRect(x + 3, y - 4 + wobble, 4, 4);
+    const height = { chaser: 56, patrol: 58, shooter: 58, blocker: 64 }[kind];
+    const wobble = Math.sin(this.time * (kind === "patrol" ? 5 : 8) + phase) * 1.5;
+    const attacking = (kind === "shooter" || kind === "blocker") && enemy.attackClock > 0 && enemy.attackClock < 0.42 && stun <= 0;
+    ctx.save();
+    if (stun > 0 || attacking) {
+      ctx.globalAlpha = 0.18 + Math.sin(this.time * 16) * 0.06;
+      ctx.fillStyle = stun > 0 ? PALETTE.green : PALETTE.red;
+      ctx.beginPath(); ctx.ellipse(x, y - height * 0.35, height * 0.45, height * 0.55, 0, 0, Math.PI * 2); ctx.fill();
     }
-    if (kind === "shooter") { ctx.fillStyle = PALETTE.yellow; ctx.fillRect(x - 2, y - 20 + wobble, 4, 7); }
-    if (kind === "blocker") { ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.strokeRect(x - 14, y - 16 + wobble, 28, 29); }
-    if (kind === "patrol") { ctx.fillStyle = color; ctx.fillRect(x - 13, y + 11, 7, 3); ctx.fillRect(x + 6, y + 11, 7, 3); }
-    this.drawText(ENEMY_NAMES[character][kind], x, y - 25 + wobble, 4, stun > 0 ? PALETTE.green : PALETTE.cream, "center");
-    if (stun > 0) this.drawText("✦ ✦", x, y - 34 + wobble, 7, PALETTE.yellow, "center");
+    ctx.restore();
+    const flip = enemy.vx < -1;
+    const squash = stun > 0 ? 0.94 + Math.sin(this.time * 18) * 0.04 : 1;
+    this.sprites.draw(ctx, `assets/enemies/${character}-${kind}.png`, x, y + 15 + wobble, height, flip, 0, squash, stun > 0 ? 0.78 : 1);
+    this.drawText(ENEMY_NAMES[character][kind], x, y - height - 1, 5, stun > 0 ? PALETTE.green : attacking ? PALETTE.red : PALETTE.cream, "center");
+    if (stun > 0) this.drawText("✦ ✦", x, y - height - 10, 7, PALETTE.yellow, "center");
+    if (attacking) this.drawText("!", x, y - height - 11, 11, PALETTE.red, "center");
   }
 
   private drawBoss(boss: NonNullable<ReturnType<typeof generateLevel>["boss"]>, def: LevelDef): void {
     const ctx = this.ctx;
     const x = boss.x, y = boss.y;
-    const glow = boss.vulnerable > 0 || boss.telegraph > 0;
-    if (glow) { ctx.globalAlpha = 0.2 + Math.sin(this.time * 16) * 0.08; ctx.fillStyle = boss.vulnerable > 0 ? PALETTE.green : PALETTE.red; ctx.fillRect(x - 48, y - 48, 96, 96); ctx.globalAlpha = 1; }
-    ctx.fillStyle = boss.flash > 0 ? PALETTE.cream : "#2a2030";
-    if (def.char === "marina") {
-      ctx.beginPath(); ctx.moveTo(x, y - 38); ctx.lineTo(x - 32, y + 34); ctx.lineTo(x + 32, y + 34); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = PALETTE.yellow; ctx.fillRect(x - 3, y - 28, 6, 49);
-    } else if (def.char === "zhenya") {
-      ctx.fillRect(x - 36, y - 34, 72, 68);
-      ctx.fillStyle = "#70435d"; ctx.fillRect(x - 26, y - 22, 20, 20); ctx.fillRect(x + 7, y - 22, 20, 20); ctx.fillRect(x - 26, y + 7, 52, 16);
-    } else if (def.char === "alisa") {
-      ctx.fillRect(x - 34, y - 30, 68, 60);
-      ctx.fillStyle = PALETTE.hotPink; ctx.fillRect(x - 25, y - 20, 50, 20);
-      this.drawText("404", x, y - 6, 13, PALETTE.ink, "center");
-    } else {
-      ctx.fillRect(x - 30, y - 18, 60, 36);
-      ctx.globalAlpha = 0.65; ctx.fillStyle = "#c39bd3"; ctx.fillRect(x - 45, y - 32, 28, 22); ctx.fillRect(x + 17, y - 32, 28, 22); ctx.globalAlpha = 1;
-      ctx.fillStyle = PALETTE.red; ctx.fillRect(x - 18, y - 7, 6, 6); ctx.fillRect(x + 12, y - 7, 6, 6);
+    const height = 126;
+    if (boss.vulnerable > 0 || boss.telegraph > 0) {
+      ctx.save();
+      ctx.globalAlpha = 0.16 + Math.sin(this.time * 16) * 0.06;
+      ctx.fillStyle = boss.vulnerable > 0 ? PALETTE.green : PALETTE.red;
+      ctx.beginPath(); ctx.ellipse(x, y - 34, 66, 76, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 0.9; ctx.strokeStyle = boss.vulnerable > 0 ? PALETTE.green : PALETTE.red; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.ellipse(x, y + 4, 46 + Math.sin(this.time * 12) * 4, 15, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
     }
-    this.drawText(def.bossName ?? "БОСС", x, y - 49, 9, PALETTE.cream, "center");
+    const bob = Math.sin(this.time * 3 + boss.phase) * 1.5;
+    this.sprites.draw(ctx, `assets/bosses/${def.char}.png`, x, y + 43 + bob, height, false, 0, 1, boss.flash > 0 ? 0.6 : 1);
+    this.drawText(def.bossName ?? "БОСС", x, y - 94, 8, boss.vulnerable > 0 ? PALETTE.green : boss.telegraph > 0 ? PALETTE.red : PALETTE.cream, "center");
+    if (boss.vulnerable > 0) this.drawText("УЯЗВИМ — B!", x, y - 83, 6, PALETTE.green, "center");
+    else if (boss.telegraph > 0) this.drawText("ОПАСНО!", x, y - 83, 6, PALETTE.red, "center");
     for (let i = 0; i < boss.maxHp; i++) {
       ctx.fillStyle = i < boss.hp ? PALETTE.red : "#4c3a4d";
-      ctx.fillRect(x - 24 + i * 18, y + 43, 14, 5);
+      ctx.fillRect(x - 24 + i * 18, y + 50, 14, 5);
     }
   }
 
@@ -1314,7 +1360,7 @@ export class CottonCandyGame {
     const level = this.level;
     if (!level) return;
     const player = this.player;
-    if (player.invulnerable > 0 && player.abilityFlash <= 0 && (this.time * 14 | 0) % 2 === 0) return;
+    if (player.invulnerable > 0 && player.invulnerable < 100 && player.abilityFlash <= 0 && (this.time * 14 | 0) % 2 === 0) return;
     const ctx = this.ctx;
     const character = level.def.char;
     const color = characterById(character).color;
@@ -1329,7 +1375,8 @@ export class CottonCandyGame {
       ctx.globalAlpha = 0.12 + Math.sin(this.time * 7) * 0.05; ctx.fillStyle = PALETTE.yellow;
       ctx.fillRect(player.x - spriteHeight * 0.35, player.y - spriteHeight * 0.74, spriteHeight * 0.7, spriteHeight); ctx.globalAlpha = 1;
     }
-    this.drawSprite(character, player.x, player.y + 13 - bob, spriteHeight, player.faceX < -0.1, rotation, scaleY);
+    const pose: HeroPose = active ? "ability" : player.moving ? (Math.floor(player.walkTime / Math.PI) % 2 ? "walk-left" : "walk-right") : "idle";
+    this.drawSprite(character, player.x, player.y + 13 - bob, spriteHeight, player.faceX < -0.1, rotation, scaleY, pose);
     if (!active) return;
 
     ctx.save();
@@ -1404,19 +1451,11 @@ export class CottonCandyGame {
     this.drawText(taskLine, objectiveX + 7, 45, totalTasks ? 5 : 6, this.sideTasksDone() ? PALETTE.green : PALETTE.cream);
 
     const player = this.player;
-    let prompt = "";
-    if (Math.hypot(level.npc.x - player.x, level.npc.y - player.y) < 48) {
-      prompt = level.def.task.type === "return" && !level.returned ? "A — ПЕРЕДАТЬ НАХОДКИ" : "A — ПОГОВОРИТЬ";
-    } else {
-      for (const task of level.tasks) {
-        if (task.active || Math.hypot(task.x - player.x, task.y - player.y) >= 48) continue;
-        prompt = `${level.def.task.type === "ability" ? "B — СПОСОБНОСТЬ" : "A — ДЕЙСТВИЕ"}: ${task.name}`;
-        break;
-      }
-    }
-    if (!prompt && circleRect(player.x, player.y, 35, level.exit)) prompt = this.exitOpen() ? "A — ВОЙТИ В КЛУБ" : "ВЫХОД ЗАКРЫТ";
-    if (prompt) this.drawText(prompt, W / 2, 70, 7, this.exitOpen() ? PALETTE.green : PALETTE.cream, "center");
-    else if (level.combo > 1) this.drawText(`СЕРИЯ ×${level.combo}  •  ОЧКИ ${level.score}`, W / 2, 70, 8, PALETTE.yellow, "center");
+    const context = this.contextAction();
+    if (context) {
+      const width = Math.min(310, W - 128);
+      this.drawButton(W / 2 - width / 2, this.viewHeight - 31, width, 25, context.label, context.action, context.enabled, context.selected);
+    } else if (level.combo > 1) this.drawText(`СЕРИЯ ×${level.combo}  •  ОЧКИ ${level.score}`, W / 2, 70, 8, PALETTE.yellow, "center");
     else if (level.hintClock > 12) {
       const target = level.items.find((item) => !item.collected) ?? level.tasks.find((task) => !task.active);
       if (target) {
@@ -1426,8 +1465,9 @@ export class CottonCandyGame {
     }
     if (this.barkTime > 0 && this.bark) {
       const width = Math.min(W - 100, 420);
-      this.drawPanel(W / 2 - width / 2, this.viewHeight - 68, width, 44);
-      this.drawWrapped(this.bark, W / 2 - width / 2 + 9, this.viewHeight - 52, width - 18, 8, PALETTE.cream, 11, 3);
+      const y = context ? this.viewHeight - 82 : this.viewHeight - 68;
+      this.drawPanel(W / 2 - width / 2, y, width, 44);
+      this.drawWrapped(this.bark, W / 2 - width / 2 + 9, y + 16, width - 18, 8, PALETTE.cream, 11, 3);
     }
   }
 
@@ -1543,22 +1583,8 @@ export class CottonCandyGame {
     this.drawText(`ЛУЧШАЯ ТОЧНОСТЬ: ${this.save.bestConcert}%`, W / 2, 252, 8, "#c69bb8", "center");
   }
 
-  private drawSprite(id: CharacterId, x: number, feetY: number, height: number, flip: boolean, rotation = 0, scaleY = 1): void {
-    const image = this.images[id];
-    if (!image?.complete || !image.naturalWidth) return;
-    const ctx = this.ctx;
-    const width = height * image.naturalWidth / image.naturalHeight;
-    ctx.save();
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = "high";
-    ctx.translate(Math.round(x), Math.round(feetY));
-    if (flip) ctx.scale(-1, 1);
-    if (rotation) ctx.rotate(rotation);
-    if (scaleY !== 1) ctx.scale(1, scaleY);
-    ctx.fillStyle = "rgba(20,12,22,.28)";
-    ctx.fillRect(-width * 0.25, -3, width * 0.5, 3);
-    ctx.drawImage(image, Math.round(-width / 2), Math.round(-height), Math.round(width), Math.round(height));
-    ctx.restore();
+  private drawSprite(id: CharacterId, x: number, feetY: number, height: number, flip: boolean, rotation = 0, scaleY = 1, pose: HeroPose = "idle"): void {
+    this.sprites.draw(this.ctx, this.sprites.heroPath(id, pose), x, feetY, height, flip, rotation, scaleY);
   }
 
   private drawHeart(x: number, y: number, full: boolean): void {
