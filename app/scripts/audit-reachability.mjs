@@ -93,14 +93,17 @@ for (const [character, chapter] of levels) {
     { name: "exit", point: snap.exit, range: 26, kind: "rect" },
   ];
   const unreachable = [];
+  const tight = [];
   const nearest = {};
   for (const check of checks) {
-    let best = null, bestDistance = Infinity;
+    let best = null, bestDistance = Infinity, approachCells = 0;
     for (const point of points) {
       const distance = check.kind === "rect" ? distanceToRect(point.x, point.y, check.point) : Math.hypot(point.x - check.point.x, point.y - check.point.y);
+      if (distance < Math.min(30, check.range)) approachCells++;
       if (distance < bestDistance) { bestDistance = distance; best = point; }
     }
-    nearest[check.name] = { ...best, distance: Number(bestDistance.toFixed(1)) };
+    nearest[check.name] = { ...best, distance: Number(bestDistance.toFixed(1)), approachCells };
+    if (check.name.startsWith("item:") && approachCells < 20) tight.push(`${check.name} (${approachCells} свободных клеток)`);
     if (bestDistance >= check.range) unreachable.push(`${check.name} (ближайшая точка ${best?.x},${best?.y}; ${bestDistance.toFixed(1)} >= ${check.range})`);
   }
   if (!visited[start]) unreachable.push("spawn заблокирован");
@@ -108,8 +111,8 @@ for (const [character, chapter] of levels) {
     snap.exit.x < rect.x + rect.w && snap.exit.x + snap.exit.w > rect.x &&
     snap.exit.y < rect.y + rect.h && snap.exit.y + snap.exit.h > rect.y);
   if (exitOverlap) unreachable.push(`exit пересекается с ${exitOverlap.kind}@${exitOverlap.x},${exitOverlap.y}`);
-  results.push({ level: snap.level, reachableCells: points.length, unreachable, nearest });
-  console.log(`${snap.level}: ${unreachable.length ? unreachable.join(" | ") : "OK"}`);
+  results.push({ level: snap.level, reachableCells: points.length, unreachable, tight, nearest });
+  console.log(`${snap.level}: ${unreachable.length ? unreachable.join(" | ") : "OK"}${tight.length ? ` | ТЕСНО: ${tight.join(", ")}` : ""}`);
 }
 await writeFile(join(OUT, "reachability-results.json"), JSON.stringify({ results, errors }, null, 2));
 await browser.close();

@@ -324,7 +324,7 @@ export class CottonCandyGame {
     const level = this.level;
     if (!level) return;
     const player = this.player;
-    const item = level.items.find((entry) => !entry.collected && Math.hypot(entry.x - player.x, entry.y - player.y) < 34);
+    const item = level.items.find((entry) => !entry.collected && Math.hypot(entry.x - player.x, entry.y - player.y) < 42);
     if (item) { this.collectItem(item); return; }
     if (Math.hypot(level.npc.x - player.x, level.npc.y - player.y) < 48) {
       if (level.def.task.type === "return" && !level.returned && level.collected >= level.def.items.length) {
@@ -794,7 +794,7 @@ export class CottonCandyGame {
     const level = this.level;
     if (!level || this.mode !== "playing") return null;
     const player = this.player;
-    const item = level.items.find((entry) => !entry.collected && Math.hypot(entry.x - player.x, entry.y - player.y) < 34);
+    const item = level.items.find((entry) => !entry.collected && Math.hypot(entry.x - player.x, entry.y - player.y) < 42);
     if (item) return { action: "context:interact", label: `A — ВЗЯТЬ: ${item.name}`, enabled: true, selected: false };
     if (Math.hypot(level.npc.x - player.x, level.npc.y - player.y) < 48) {
       const returning = level.def.task.type === "return" && !level.returned;
@@ -1389,16 +1389,24 @@ export class CottonCandyGame {
     const active = player.abilityFlash > 0;
     const progress = active ? 1 - player.abilityFlash / player.abilityDuration : 0;
     const pulse = active ? Math.sin(progress * Math.PI) : 0;
+    const marinaRecovery = character === "marina" && active && (progress < 0.16 || progress > 0.84);
     const bob = player.moving ? Math.abs(Math.sin(player.walkTime)) * 3 : Math.sin(this.time * 2) * 0.6;
-    const rotation = character === "zhenya" ? -0.13 * pulse : character === "marina" ? Math.sin(progress * Math.PI * 5) * 0.045 * pulse : 0;
+    const rotation = character === "zhenya" ? -0.13 * pulse : character === "marina" && !marinaRecovery ? (player.faceX < -0.1 ? -1 : 1) * 0.12 * pulse : 0;
     const scaleY = character === "anya" ? 1 - pulse * 0.13 : character === "alisa" ? 1 + pulse * 0.08 : 1;
     const spriteHeight = level.def.stage === "home" ? GAME_CONFIG.HOME_PLAYER_HEIGHT : GAME_CONFIG.PLAYER_HEIGHT;
     if (player.energy >= 100) {
-      ctx.globalAlpha = 0.12 + Math.sin(this.time * 7) * 0.05; ctx.fillStyle = PALETTE.yellow;
-      ctx.fillRect(player.x - spriteHeight * 0.35, player.y - spriteHeight * 0.74, spriteHeight * 0.7, spriteHeight); ctx.globalAlpha = 1;
+      ctx.save();
+      ctx.fillStyle = PALETTE.yellow;
+      ctx.globalAlpha = 0.09 + Math.sin(this.time * 7) * 0.025;
+      ctx.beginPath(); ctx.ellipse(player.x, player.y - spriteHeight * 0.34, spriteHeight * 0.34, spriteHeight * 0.52, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 0.38 + Math.sin(this.time * 7) * 0.1;
+      ctx.strokeStyle = PALETTE.yellow; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.ellipse(player.x, player.y - spriteHeight * 0.34, spriteHeight * 0.38, spriteHeight * 0.56, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
     }
-    const pose: HeroPose = active ? "ability" : player.moving ? (Math.floor(player.walkTime / Math.PI) % 2 ? "walk-left" : "walk-right") : "idle";
-    this.drawSprite(character, player.x, player.y + 13 - bob, spriteHeight, player.faceX < -0.1, rotation, scaleY, pose);
+    const pose: HeroPose = active ? marinaRecovery ? "idle" : "ability" : player.moving ? (Math.floor(player.walkTime / Math.PI) % 2 ? "walk-left" : "walk-right") : "idle";
+    const lunge = character === "marina" && active ? player.faceX * pulse * 3 : 0;
+    this.drawSprite(character, player.x + lunge, player.y + 13 - bob, spriteHeight, player.faceX < -0.1, rotation, scaleY, pose);
     if (!active) return;
 
     ctx.save();
@@ -1411,13 +1419,15 @@ export class CottonCandyGame {
         ctx.globalAlpha = (1 - progress) * (i ? 0.45 : 0.9);
         ctx.beginPath(); ctx.arc(0, 0, radius, 0, Math.PI * 2); ctx.stroke();
       }
-      ctx.globalAlpha = 1;
-      for (const side of [-1, 1]) {
-        const angle = side * (0.7 + progress * 2.4);
-        ctx.strokeStyle = PALETTE.yellow; ctx.lineWidth = 3;
-        ctx.beginPath(); ctx.moveTo(Math.cos(angle) * 7, -18 + Math.sin(angle) * 5); ctx.lineTo(Math.cos(angle) * 25, -18 + Math.sin(angle) * 24); ctx.stroke();
+      const radius = 30 + progress * 38;
+      ctx.strokeStyle = PALETTE.yellow; ctx.lineWidth = 2; ctx.globalAlpha = (1 - progress) * 0.85;
+      for (let i = 0; i < 8; i++) {
+        const angle = i * Math.PI / 4;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(angle) * (radius - 4), Math.sin(angle) * (radius - 4));
+        ctx.lineTo(Math.cos(angle) * (radius + 4), Math.sin(angle) * (radius + 4));
+        ctx.stroke();
       }
-      ctx.fillStyle = color; ctx.fillRect(-11, 4, 22, 10);
     } else if (character === "zhenya") {
       const angle = Math.atan2(player.faceY, player.faceX);
       ctx.rotate(angle);
