@@ -77,8 +77,6 @@ export class CottonCandyGame {
     for (const level of LEVELS) this.environments.preload(level.scene);
     this.sprites.get("assets/npcs/cat.png");
     this.sprites.get("assets/npcs/amp.png");
-    this.sprites.get("assets/ui/exit-open.png");
-    this.sprites.get("assets/ui/exit-closed.png");
     for (let i = 0; i < GAME_CONFIG.MAX_PROJECTILES; i++) this.projectiles.push({ active: false, x: 0, y: 0, vx: 0, vy: 0, life: 0, hostile: true, color: "#fff", size: 3 });
     for (let i = 0; i < GAME_CONFIG.MAX_PARTICLES; i++) this.particles.push({ active: false, x: 0, y: 0, vx: 0, vy: 0, life: 0, maxLife: 0, color: "#fff", size: 2 });
     this.loop = new GameLoop({ update: (dt) => this.update(dt), render: () => this.render() });
@@ -346,7 +344,7 @@ export class CottonCandyGame {
     }
     for (const task of level.tasks) {
       if (Math.hypot(task.x - player.x, task.y - player.y) >= 42) continue;
-      if (task.active) { this.say(`${task.name}: уже сделано.`, 1.5); return; }
+      if (task.active) continue;
       if (level.def.task.type === "ability") { this.say("Здесь нужна способность — кнопка B.", 1.8); return; }
       if (level.def.task.type === "sequence") {
         const expected = level.tasks.find((entry) => !entry.active);
@@ -1192,15 +1190,31 @@ export class CottonCandyGame {
 
   private drawExit(x: number, y: number, open: boolean): void {
     const ctx = this.ctx;
-    if (open) {
-      ctx.save();
-      ctx.globalAlpha = 0.16 + Math.sin(this.time * 5) * 0.05;
-      ctx.fillStyle = PALETTE.hotPink;
-      ctx.beginPath(); ctx.ellipse(x + 22, y + 47, 39, 55, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.restore();
-    }
-    this.sprites.draw(ctx, `assets/ui/exit-${open ? "open" : "closed"}.png`, x + 22, y + 82, 82, false, 0, 1, open ? 1 : 0.82);
-    this.drawText(open ? "ВЫХОД ОТКРЫТ" : "ВЫХОД ЗАКРЫТ", x + 22, y + 96, 5.5, open ? PALETTE.yellow : PALETTE.cream, "center");
+    const level = this.level;
+    if (!level) return;
+    const centerX = x + level.exit.w / 2;
+    const centerY = y + level.exit.h / 2;
+    const pulse = 0.72 + Math.sin(this.time * 5) * 0.18;
+    ctx.save();
+    ctx.globalAlpha = open ? pulse : 0.55;
+    ctx.strokeStyle = open ? PALETTE.hotPink : "#9a839d";
+    ctx.lineWidth = 2;
+    ctx.setLineDash([6, 4]);
+    ctx.strokeRect(x - 4, y - 4, level.exit.w + 8, level.exit.h + 8);
+    ctx.setLineDash([]);
+    ctx.fillStyle = open ? PALETTE.hotPink : "#79677b";
+    ctx.beginPath();
+    ctx.moveTo(centerX - 7, centerY - 10);
+    ctx.lineTo(centerX + 7, centerY - 10);
+    ctx.lineTo(centerX + 7, centerY + 2);
+    ctx.lineTo(centerX + 13, centerY + 2);
+    ctx.lineTo(centerX, centerY + 13);
+    ctx.lineTo(centerX - 13, centerY + 2);
+    ctx.lineTo(centerX - 7, centerY + 2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+    this.drawText(open ? "В КЛУБ" : "ВЫХОД ЗАКРЫТ", centerX, y + level.exit.h + 14, 6, open ? PALETTE.yellow : PALETTE.cream, "center");
   }
 
   private drawNpc(x: number, y: number, character: CharacterId, name: string): void {
