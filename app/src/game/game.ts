@@ -1001,6 +1001,7 @@ export class CottonCandyGame {
       ctx.fillRect(Math.round(particle.x), Math.round(particle.y), particle.size, particle.size);
     }
     ctx.globalAlpha = 1;
+    if (this.player.y < 650) this.environments.drawForeground(ctx, level.def.scene, level.worldWidth, level.worldHeight);
     ctx.restore();
     this.renderHud();
   }
@@ -1394,16 +1395,6 @@ export class CottonCandyGame {
     const rotation = character === "zhenya" ? -0.13 * pulse : character === "marina" && !marinaRecovery ? (player.faceX < -0.1 ? -1 : 1) * 0.12 * pulse : 0;
     const scaleY = character === "anya" ? 1 - pulse * 0.13 : character === "alisa" ? 1 + pulse * 0.08 : 1;
     const spriteHeight = level.def.stage === "home" ? GAME_CONFIG.HOME_PLAYER_HEIGHT : GAME_CONFIG.PLAYER_HEIGHT;
-    if (player.energy >= 100) {
-      ctx.save();
-      ctx.fillStyle = PALETTE.yellow;
-      ctx.globalAlpha = 0.09 + Math.sin(this.time * 7) * 0.025;
-      ctx.beginPath(); ctx.ellipse(player.x, player.y - spriteHeight * 0.34, spriteHeight * 0.34, spriteHeight * 0.52, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.globalAlpha = 0.38 + Math.sin(this.time * 7) * 0.1;
-      ctx.strokeStyle = PALETTE.yellow; ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.ellipse(player.x, player.y - spriteHeight * 0.34, spriteHeight * 0.38, spriteHeight * 0.56, 0, 0, Math.PI * 2); ctx.stroke();
-      ctx.restore();
-    }
     const pose: HeroPose = active ? marinaRecovery ? "idle" : "ability" : player.moving ? (Math.floor(player.walkTime / Math.PI) % 2 ? "walk-left" : "walk-right") : "idle";
     const lunge = character === "marina" && active ? player.faceX * pulse * 3 : 0;
     this.drawSprite(character, player.x + lunge, player.y + 13 - bob, spriteHeight, player.faceX < -0.1, rotation, scaleY, pose);

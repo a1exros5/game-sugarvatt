@@ -209,6 +209,18 @@ try {
     await page.waitForTimeout(150);
     let snap = await snapshot();
     const checks = [];
+    if (id === "z1") {
+      await walkTo({ x: 850, y: 390 }, 8);
+      await page.evaluate(() => window.__gameDebug.charge());
+      await page.waitForTimeout(120);
+      const behind = await snapshot();
+      if (Math.hypot(behind.player.x - 850, behind.player.y - 390) > 10 || behind.energy !== 100) {
+        throw new Error(`z1: не достигнуто пространство за телевизором: ${behind.player.x},${behind.player.y}`);
+      }
+      await page.locator("#game-canvas").screenshot({ path: join(OUT, "z1-behind-tv-full-energy.png") });
+      checks.push("behind-tv-full-energy");
+      console.log("z1: пройдено пространство за телевизором при 100% вдохновения");
+    }
     for (const item of snap.items.filter((entry) => !entry.collected)) {
       await walkTo(item, 24);
       await page.keyboard.press("KeyE"); await page.waitForTimeout(180);

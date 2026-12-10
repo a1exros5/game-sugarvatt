@@ -17,6 +17,7 @@ export class EnvironmentLibrary {
 
   preload(scene: SceneId): void {
     this.load(`room:${scene}`, `assets/environments/${scene}.webp`);
+    if (scene === "zhenyaRoom") this.load(`foreground:${scene}`, `assets/environments/${scene}-foreground.png`);
   }
 
   private prepare(ctx: CanvasRenderingContext2D): void {
@@ -32,6 +33,17 @@ export class EnvironmentLibrary {
     ctx.drawImage(image, 0, 0, width, height);
     ctx.restore();
     return true;
+  }
+
+  /** Tall furniture occludes actors standing behind its floor-level collision footprint. */
+  drawForeground(ctx: CanvasRenderingContext2D, scene: SceneId, width: number, height: number): void {
+    if (scene !== "zhenyaRoom") return;
+    const image = this.load(`foreground:${scene}`, `assets/environments/${scene}-foreground.png`);
+    if (!image.complete || !image.naturalWidth) return;
+    ctx.save();
+    this.prepare(ctx);
+    ctx.drawImage(image, 0, 0, width, height);
+    ctx.restore();
   }
 
   drawCutout(ctx: CanvasRenderingContext2D, name: string, rect: Rect): boolean {

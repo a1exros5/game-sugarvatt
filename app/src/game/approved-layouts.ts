@@ -62,7 +62,8 @@ const ART_LAYOUTS: Record<string, Partial<LevelLayout>> = {
       { x: 300, y: 180, w: 430, h: 165, kind: "desk" }, { x: 440, y: 330, w: 115, h: 65, kind: "chair" },
       { x: 350, y: 435, w: 275, h: 275, kind: "bed" },
       { x: 260, y: 565, w: 90, h: 145, kind: "nightstand" }, { x: 625, y: 440, w: 40, h: 270, kind: "nightstand" },
-      { x: 705, y: 325, w: 220, h: 325, kind: "tv" },
+      // Only the cabinet touches the floor; the tall screen has a walkable space behind it.
+      { x: 705, y: 439, w: 223, h: 215, kind: "tv" },
     ],
     items: [{ x: 110, y: 370 }, { x: 650, y: 410 }, { x: 735, y: 710 }],
     notes: [{ x: 280, y: 390 }, { x: 700, y: 710 }, { x: 900, y: 290 }],
