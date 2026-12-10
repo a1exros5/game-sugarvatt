@@ -72,4 +72,144 @@ d.rectangle((46, 73, 51, 77), fill="#5c4862")
 d.rectangle((8, 28, 11, 34), fill="#ffd166")
 d.rectangle((53, 28, 56, 34), fill="#ffd166")
 save(amp, "amp.png")
-print("NPC assets built: cat.png, amp.png")
+
+
+# Отдельные люди-NPC: ни один силуэт не повторяет playable-персонажей.
+def person(name, skin, hair, jacket, shirt, pants, style):
+    image = Image.new("RGBA", (64, 80), (0, 0, 0, 0))
+    p = ImageDraw.Draw(image)
+
+    if style == "musician":
+        p.rounded_rectangle((43, 28, 57, 66), radius=5, fill=INK)
+        p.rounded_rectangle((46, 31, 54, 63), radius=3, fill="#76516e")
+        p.line([(50, 33), (54, 10)], fill=INK, width=5)
+        p.line([(50, 31), (54, 11)], fill="#b78c63", width=2)
+        p.rectangle((52, 8, 57, 14), fill=INK)
+
+    # Обувь, ноги и корпус собраны крупными пиксельными массами.
+    p.rectangle((17, 68, 29, 75), fill=INK)
+    p.rectangle((36, 68, 48, 75), fill=INK)
+    p.rectangle((18, 73, 30, 77), fill="#17121e")
+    p.rectangle((35, 73, 47, 77), fill="#17121e")
+    p.rectangle((20, 56, 29, 70), fill=pants, outline=INK, width=2)
+    p.rectangle((36, 56, 45, 70), fill=pants, outline=INK, width=2)
+    p.polygon([(20, 36), (28, 33), (38, 33), (46, 37), (49, 59), (15, 59)], fill=INK)
+    p.polygon([(22, 38), (29, 36), (37, 36), (44, 39), (46, 56), (18, 56)], fill=jacket)
+    p.polygon([(28, 36), (37, 36), (39, 54), (26, 54)], fill=shirt)
+    p.line([(32, 38), (32, 55)], fill=INK, width=1)
+    p.rectangle((18, 55, 46, 60), fill=INK)
+    p.rectangle((29, 56, 35, 59), fill="#d7b45f")
+
+    # Руки и ладони.
+    p.polygon([(21, 38), (16, 39), (11, 56), (16, 59), (23, 44)], fill=INK)
+    p.polygon([(43, 38), (48, 39), (53, 56), (48, 59), (41, 44)], fill=INK)
+    p.line([(19, 42), (15, 54)], fill=jacket, width=5)
+    p.line([(45, 42), (49, 54)], fill=jacket, width=5)
+    p.rectangle((11, 54, 17, 61), fill=skin, outline=INK, width=2)
+    p.rectangle((47, 54, 53, 61), fill=skin, outline=INK, width=2)
+
+    # Голова, уши и шея.
+    p.rectangle((27, 31, 38, 39), fill=skin, outline=INK, width=2)
+    p.rectangle((16, 21, 21, 29), fill=skin, outline=INK, width=2)
+    p.rectangle((44, 21, 49, 29), fill=skin, outline=INK, width=2)
+    p.rounded_rectangle((18, 9, 47, 36), radius=7, fill=skin, outline=INK, width=3)
+    p.rectangle((22, 28, 25, 30), fill="#d88d76")
+    p.rectangle((40, 28, 43, 30), fill="#d88d76")
+
+    if style == "musician":
+        p.polygon([(18, 18), (20, 8), (27, 4), (41, 5), (47, 11), (46, 20), (41, 15), (25, 14), (23, 25)], fill=hair)
+        p.rounded_rectangle((17, 4, 47, 15), radius=5, fill="#5b4275", outline=INK, width=2)
+        p.rectangle((19, 12, 47, 17), fill="#8c6aa4", outline=INK, width=2)
+        p.rectangle((35, 7, 39, 10), fill=PINK)
+    elif style == "technician":
+        p.polygon([(18, 18), (20, 10), (26, 7), (40, 7), (46, 12), (47, 23), (43, 19), (40, 12), (25, 12), (22, 23)], fill=hair)
+        p.rectangle((23, 8, 41, 12), fill=skin)
+        p.polygon([(21, 28), (26, 31), (32, 34), (39, 31), (44, 27), (41, 36), (34, 40), (25, 36)], fill=hair)
+        p.rectangle((27, 32, 38, 35), fill="#c4b7ad")
+    elif style == "neighbor":
+        p.polygon([(17, 19), (18, 9), (23, 10), (24, 4), (30, 7), (35, 3), (39, 7), (45, 6), (48, 15), (45, 27), (41, 18), (36, 14), (30, 17), (24, 14), (22, 29)], fill=hair)
+        p.rectangle((18, 24, 22, 35), fill=hair)
+    elif style == "seller":
+        p.polygon([(19, 16), (23, 8), (42, 8), (47, 16), (44, 20), (21, 19)], fill=hair)
+        p.polygon([(19, 7), (26, 3), (43, 5), (47, 12), (18, 12)], fill="#74374f", outline=INK)
+        p.rectangle((17, 11, 49, 15), fill="#a95670", outline=INK, width=2)
+        p.rectangle((21, 39, 44, 56), fill="#74374f")
+        p.rectangle((35, 42, 42, 46), fill=CREAM)
+        p.point((37, 44), fill=PINK)
+    elif style == "guard":
+        p.polygon([(18, 15), (22, 8), (43, 8), (47, 15), (44, 22), (21, 21)], fill=hair)
+        p.polygon([(18, 7), (25, 3), (42, 3), (48, 9), (45, 14), (20, 14)], fill="#273d59", outline=INK)
+        p.rectangle((16, 12, 50, 16), fill="#3f5c78", outline=INK, width=2)
+        p.rectangle((29, 6, 36, 10), fill="#ffd166")
+        p.rectangle((20, 43, 25, 49), fill="#ffd166", outline=INK, width=1)
+        p.rectangle((21, 54, 44, 58), fill="#172638")
+    elif style == "driver":
+        p.polygon([(18, 17), (22, 9), (43, 9), (47, 17), (44, 22), (21, 21)], fill=hair)
+        p.polygon([(17, 9), (23, 4), (41, 4), (48, 10), (43, 14), (20, 14)], fill="#59616b", outline=INK)
+        p.rectangle((18, 12, 47, 15), fill="#7d8790", outline=INK, width=1)
+        p.polygon([(24, 36), (32, 42), (41, 36), (39, 47), (33, 43), (27, 49)], fill="#9a4c58")
+        p.rectangle((25, 28, 31, 31), fill=hair)
+        p.rectangle((35, 28, 41, 31), fill=hair)
+
+    # Лицо: выражение и очки различаются по профессии.
+    if style == "guard":
+        p.rectangle((21, 20, 30, 26), fill=INK)
+        p.rectangle((36, 20, 45, 26), fill=INK)
+        p.rectangle((30, 22, 36, 24), fill=INK)
+        p.line([(23, 21), (27, 21)], fill="#7894a8", width=1)
+        p.line([(38, 21), (42, 21)], fill="#7894a8", width=1)
+    else:
+        p.rectangle((23, 20, 27, 25), fill=INK)
+        p.rectangle((38, 20, 42, 25), fill=INK)
+        p.point((24, 20), fill=CREAM)
+        p.point((39, 20), fill=CREAM)
+        p.line([(22, 18), (27, 17)], fill=hair, width=2)
+        p.line([(38, 17), (43, 18)], fill=hair, width=2)
+    p.rectangle((32, 25, 34, 29), fill="#b86f62")
+    if style == "technician":
+        p.line([(29, 31), (36, 31)], fill=INK, width=1)
+    elif style == "driver":
+        p.line([(29, 33), (36, 33)], fill=INK, width=1)
+    else:
+        p.line([(29, 30), (33, 32), (38, 29)], fill=INK, width=1)
+
+    if style == "musician":
+        p.rectangle((20, 42, 24, 47), fill="#ffd166")
+        p.line([(39, 38), (42, 53)], fill="#d5a8c5", width=2)
+    elif style == "technician":
+        p.rectangle((20, 40, 25, 52), fill="#d78145")
+        p.rectangle((40, 40, 45, 52), fill="#d78145")
+        p.arc((23, 34, 43, 47), 0, 180, fill="#79d7bd", width=3)
+        p.line([(51, 55), (56, 40)], fill=INK, width=5)
+        p.line([(51, 55), (56, 40)], fill="#a9b2b3", width=2)
+        p.rectangle((53, 36, 59, 42), outline=INK, width=2)
+    elif style == "neighbor":
+        for y in (42, 48):
+            p.line([(27, y), (38, y)], fill="#d9c99d", width=2)
+        p.rectangle((49, 49, 57, 58), fill="#d9c99d", outline=INK, width=2)
+        p.rectangle((56, 51, 60, 56), outline=INK, width=2)
+        p.line([(52, 46), (52, 42)], fill=CREAM, width=1)
+    elif style == "driver":
+        p.ellipse((48, 56, 54, 62), outline="#d7b45f", width=2)
+        p.line([(53, 59), (58, 64)], fill="#d7b45f", width=2)
+        p.rectangle((57, 62, 60, 65), fill="#d7b45f")
+
+    save(image, f"{name}.png")
+    return image
+
+
+people = [
+    person("musician", "#d99a78", "#29354a", "#3f8d86", "#f0a2bc", "#303448", "musician"),
+    person("technician", "#c98d6d", "#72645f", "#ba673c", "#3c4650", "#34343d", "technician"),
+    person("neighbor", "#e1ad88", "#70452f", "#66744c", "#77635b", "#4d3d3b", "neighbor"),
+    person("seller", "#b9785f", "#302631", "#e2d2b6", "#f1e2c8", "#463642", "seller"),
+    person("guard", "#9c684f", "#241f29", "#304a68", "#263c57", "#243348", "guard"),
+    person("driver", "#d4a07b", "#5a4438", "#526577", "#9a4c58", "#343b48", "driver"),
+]
+lineup = Image.new("RGBA", (64 * len(people), 80), (32, 23, 39, 255))
+for index, sprite in enumerate(people):
+    lineup.alpha_composite(sprite, (index * 64, 0))
+preview = ROOT.parent / "integration-work" / "npc-lineup.png"
+preview.parent.mkdir(parents=True, exist_ok=True)
+lineup.resize((lineup.width * 4, lineup.height * 4), Image.Resampling.NEAREST).save(preview)
+print("NPC assets built: cat, amp, musician, technician, neighbor, seller, guard, driver")

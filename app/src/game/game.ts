@@ -4,6 +4,7 @@ import { GAME_CONFIG, PALETTE, QUALITY } from "./config";
 import { GameLoop } from "./engine";
 import { EnvironmentLibrary } from "./environments";
 import { Input } from "./input";
+import { NPC_SPRITES, npcHeight, npcPath } from "./npcs";
 import { loadSave, resetSave, writeSave } from "./save";
 import { SpriteLibrary, type HeroPose } from "./sprites";
 import type { ConcertRuntime, Enemy, GameMode, Item, Particle, Player, Projectile, Rect, SaveData, TaskObject, UiButton } from "./types";
@@ -75,8 +76,7 @@ export class CottonCandyGame {
       if (this.loadedImages === CHARACTERS.length * 4 && this.mode === "loading") this.setMode("title");
     });
     for (const level of LEVELS) this.environments.preload(level.scene);
-    this.sprites.get("assets/npcs/cat.png");
-    this.sprites.get("assets/npcs/amp.png");
+    for (const sprite of new Set(Object.values(NPC_SPRITES))) this.sprites.get(`assets/npcs/${sprite}.png`);
     for (let i = 0; i < GAME_CONFIG.MAX_PROJECTILES; i++) this.projectiles.push({ active: false, x: 0, y: 0, vx: 0, vy: 0, life: 0, hostile: true, color: "#fff", size: 3 });
     for (let i = 0; i < GAME_CONFIG.MAX_PARTICLES; i++) this.particles.push({ active: false, x: 0, y: 0, vx: 0, vy: 0, life: 0, maxLife: 0, color: "#fff", size: 2 });
     this.loop = new GameLoop({ update: (dt) => this.update(dt), render: () => this.render() });
@@ -981,7 +981,7 @@ export class CottonCandyGame {
       return;
     }
     this.drawExit(level.exit.x, level.exit.y, this.exitOpen());
-    this.drawNpc(level.npc.x, level.npc.y, level.def.char, level.npc.name);
+    this.drawNpc(level.npc.x, level.npc.y, level.npc.name);
     for (const task of level.tasks) this.drawTask(task, level.def);
     for (const item of level.items) if (!item.collected) this.drawItem(item, level.def.char);
     for (const pad of level.switches) this.drawPad(pad.x, pad.y, pad.active, pad.pulse);
@@ -1218,25 +1218,9 @@ export class CottonCandyGame {
     this.drawText(open ? "В КЛУБ" : "ВЫХОД ЗАКРЫТ", centerX, y + level.exit.h + 14, 6, open ? PALETTE.yellow : PALETTE.cream, "center");
   }
 
-  private drawNpc(x: number, y: number, character: CharacterId, name: string): void {
-    const roleCharacters: Record<string, CharacterId> = {
-      "Уличный музыкант": character === "marina" ? "zhenya" : "alisa",
-      "Музыкант в переходе": "alisa",
-      "Техник": "zhenya",
-      "Сосед": "marina",
-      "Продавец": "alisa",
-      "Мастер": character === "zhenya" ? "anya" : "zhenya",
-      "Подруга": "marina",
-      "Бариста": "marina",
-      "Администратор": "anya",
-      "Охранник клуба": "zhenya",
-      "Охранник": "zhenya",
-      "Водитель": "marina",
-    };
-    const custom = name === "Кот Барабан" ? "cat" : name === "Усилитель" ? "amp" : null;
-    const path = custom ? `assets/npcs/${custom}.png` : this.sprites.heroPath(roleCharacters[name] ?? "alisa", "idle");
-    const height = custom === "cat" ? 54 : custom === "amp" ? 70 : 74;
-    this.sprites.draw(this.ctx, path, x, y + 13, height);
+  private drawNpc(x: number, y: number, name: string): void {
+    const height = npcHeight(name);
+    this.sprites.draw(this.ctx, npcPath(name), x, y + 13, height);
     const bubbleY = y + 13 - height - 3;
     const ctx = this.ctx;
     ctx.fillStyle = PALETTE.cream;
@@ -1500,7 +1484,7 @@ export class CottonCandyGame {
     const W = this.viewWidth, H = this.viewHeight;
     this.ctx.fillStyle = "rgba(20,12,25,.45)"; this.ctx.fillRect(0, 0, W, H);
     this.drawPanel(36, H - 103, W - 72, 83);
-    this.drawSprite(level.def.char, 73, H - 25, 68, false);
+    this.sprites.draw(this.ctx, npcPath(level.npc.name), 73, H - 25, npcHeight(level.npc.name));
     this.drawText(level.npc.name.toUpperCase(), 116, H - 82, 10, PALETTE.hotPink);
     this.drawWrapped(level.npc.line, 116, H - 65, W - 164, 8, PALETTE.cream, 12, 3);
     this.drawText("A / E — ДАЛЬШЕ", W - 48, H - 29, 7, PALETTE.yellow, "right");
