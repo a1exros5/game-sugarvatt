@@ -1417,9 +1417,11 @@ export class CottonCandyGame {
     else if (vertical) pose = DOWN_WALK_POSES[walkPhase];
     else pose = SIDE_WALK_POSES[walkPhase];
     const lunge = character === "marina" && active ? player.faceX * pulse * 3 : 0;
-    // Approved six-phase locomotion, with directional heads and Marina-style
-    // weight transfer. Combat and the two-frame rear-view walk stay unchanged.
-    const flip = (active || (player.moving && !vertical)) && player.faceX < -0.1;
+    // Marina's approved side art uses the opposite source orientation from the
+    // other three heroes. Keep combat mirroring unchanged; fix lateral walking only.
+    const lateralFlip = player.moving && !vertical &&
+      (character === "marina" ? player.faceX < -0.1 : player.faceX > 0.1);
+    const flip = (active && player.faceX < -0.1) || lateralFlip;
     this.drawSprite(character, player.x + lunge, player.y + 13 - bob, spriteHeight, flip, rotation, scaleY, pose);
     if (!active) return;
 

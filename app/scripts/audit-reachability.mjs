@@ -107,10 +107,12 @@ for (const [character, chapter] of levels) {
     if (bestDistance >= check.range) unreachable.push(`${check.name} (ближайшая точка ${best?.x},${best?.y}; ${bestDistance.toFixed(1)} >= ${check.range})`);
   }
   if (!visited[start]) unreachable.push("spawn заблокирован");
-  const exitOverlap = snap.obstacles.find((rect) => rect.kind !== "npc" &&
-    snap.exit.x < rect.x + rect.w && snap.exit.x + snap.exit.w > rect.x &&
-    snap.exit.y < rect.y + rect.h && snap.exit.y + snap.exit.h > rect.y);
-  if (exitOverlap) unreachable.push(`exit пересекается с ${exitOverlap.kind}@${exitOverlap.x},${exitOverlap.y}`);
+  // Doors may intentionally overlap a wall or a vehicle in the artwork. What
+  // matters is that part of the interaction rectangle is actually standable.
+  const exitStandable = points.some((point) =>
+    point.x >= snap.exit.x && point.x <= snap.exit.x + snap.exit.w &&
+    point.y >= snap.exit.y && point.y <= snap.exit.y + snap.exit.h);
+  if (!exitStandable) unreachable.push("exit не содержит свободной точки для взаимодействия");
   results.push({ level: snap.level, reachableCells: points.length, unreachable, tight, nearest });
   console.log(`${snap.level}: ${unreachable.length ? unreachable.join(" | ") : "OK"}${tight.length ? ` | ТЕСНО: ${tight.join(", ")}` : ""}`);
 }
