@@ -1399,10 +1399,19 @@ export class CottonCandyGame {
     const rotation = character === "zhenya" ? -0.13 * pulse : character === "marina" && !marinaRecovery ? (player.faceX < -0.1 ? -1 : 1) * 0.12 * pulse : 0;
     const scaleY = character === "anya" ? 1 - pulse * 0.13 : character === "alisa" ? 1 + pulse * 0.08 : 1;
     const spriteHeight = level.def.stage === "home" ? GAME_CONFIG.HOME_PLAYER_HEIGHT : GAME_CONFIG.PLAYER_HEIGHT;
-    const pose: HeroPose = active ? marinaRecovery ? "idle" : "ability" : player.moving ? (Math.floor(player.walkTime / Math.PI) % 2 ? "walk-left" : "walk-right") : "idle";
+    const step = Math.floor(player.walkTime / Math.PI) % 2;
+    const vertical = Math.abs(player.faceY) > Math.abs(player.faceX);
+    const movingUp = player.moving && vertical && player.faceY < 0;
+    const pose: HeroPose = active
+      ? marinaRecovery ? "idle" : "ability"
+      : !player.moving ? "idle"
+        : movingUp ? step ? "walk-up-alt" : "walk-up"
+          : step ? "walk-left" : "walk-right";
     const lunge = character === "marina" && active ? player.faceX * pulse * 3 : 0;
-    // Locomotion always faces the viewer; only combat follows aim direction.
-    this.drawSprite(character, player.x + lunge, player.y + 13 - bob, spriteHeight, active && player.faceX < -0.1, rotation, scaleY, pose);
+    // Four-direction locomotion: rear sprites going up, front sprites going down,
+    // and the approved side-view frames mirrored only for horizontal movement.
+    const flip = (active || (player.moving && !vertical)) && player.faceX < -0.1;
+    this.drawSprite(character, player.x + lunge, player.y + 13 - bob, spriteHeight, flip, rotation, scaleY, pose);
     if (!active) return;
 
     ctx.save();

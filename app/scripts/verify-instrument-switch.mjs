@@ -45,7 +45,7 @@ try {
   }
   if (errors.length) throw new Error(errors.join(" | "));
   await writeFile(join(OUT, "results.json"), JSON.stringify({ ok: true, heroes: 4, captures: 24, errors }, null, 2));
-  console.log("INSTRUMENT SWITCH OK: front-facing idle/right/left/up/down plus attack rendered for all four heroes");
+  console.log("INSTRUMENT SWITCH OK: four-direction idle/right/left/up/down plus attack rendered for all four heroes");
 } finally {
   await browser.close();
   server.close();
