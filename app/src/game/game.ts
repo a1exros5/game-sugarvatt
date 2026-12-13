@@ -30,6 +30,11 @@ const THEMES: Record<SceneId, { floor: string; tile: string; wall: string; top: 
   busRoute: { floor: "#33434f", tile: "#3b4b57", wall: "#202d37", top: "#5d737b", accent: "#e1b6df" },
 };
 
+const SIDE_WALK_POSES: readonly HeroPose[] = ["walk-ready", "walk-shift-a", "walk-right", "walk-ready", "walk-shift-b", "walk-left"];
+const DOWN_WALK_POSES: readonly HeroPose[] = ["walk-down-ready", "walk-down-shift-a", "walk-down", "walk-down-ready", "walk-down-shift-b", "walk-down-alt"];
+const WALK_PHASE_ENDS_MS = [90, 160, 280, 370, 440, 560] as const;
+const WALK_CYCLE_MS = 560;
+
 export class CottonCandyGame {
   private ctx: CanvasRenderingContext2D;
   private input: Input;
@@ -1400,16 +1405,20 @@ export class CottonCandyGame {
     const scaleY = character === "anya" ? 1 - pulse * 0.13 : character === "alisa" ? 1 + pulse * 0.08 : 1;
     const spriteHeight = level.def.stage === "home" ? GAME_CONFIG.HOME_PLAYER_HEIGHT : GAME_CONFIG.PLAYER_HEIGHT;
     const step = Math.floor(player.walkTime / Math.PI) % 2;
+    const cycleMs = (player.walkTime % (Math.PI * 2)) / (Math.PI * 2) * WALK_CYCLE_MS;
+    let walkPhase = 0;
+    while (walkPhase < WALK_PHASE_ENDS_MS.length - 1 && cycleMs >= WALK_PHASE_ENDS_MS[walkPhase]) walkPhase += 1;
     const vertical = Math.abs(player.faceY) > Math.abs(player.faceX);
     const movingUp = player.moving && vertical && player.faceY < 0;
-    const pose: HeroPose = active
-      ? marinaRecovery ? "idle" : "ability"
-      : !player.moving ? "idle"
-        : movingUp ? step ? "walk-up-alt" : "walk-up"
-          : step ? "walk-left" : "walk-right";
+    let pose: HeroPose;
+    if (active) pose = marinaRecovery ? "idle" : "ability";
+    else if (!player.moving) pose = "idle";
+    else if (movingUp) pose = step ? "walk-up-alt" : "walk-up";
+    else if (vertical) pose = DOWN_WALK_POSES[walkPhase];
+    else pose = SIDE_WALK_POSES[walkPhase];
     const lunge = character === "marina" && active ? player.faceX * pulse * 3 : 0;
-    // Four-direction locomotion: rear sprites going up, front sprites going down,
-    // and the approved side-view frames mirrored only for horizontal movement.
+    // Approved six-phase locomotion, with directional heads and Marina-style
+    // weight transfer. Combat and the two-frame rear-view walk stay unchanged.
     const flip = (active || (player.moving && !vertical)) && player.faceX < -0.1;
     this.drawSprite(character, player.x + lunge, player.y + 13 - bob, spriteHeight, flip, rotation, scaleY, pose);
     if (!active) return;

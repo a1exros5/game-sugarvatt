@@ -1,6 +1,14 @@
 import { CHARACTERS, type CharacterId } from "./content";
 
-export type HeroPose = "idle" | "walk-left" | "walk-right" | "walk-up" | "walk-up-alt" | "ability";
+const HERO_POSES = [
+  "idle",
+  "walk-ready", "walk-shift-a", "walk-right", "walk-shift-b", "walk-left",
+  "walk-down-ready", "walk-down-shift-a", "walk-down", "walk-down-shift-b", "walk-down-alt",
+  "walk-up", "walk-up-alt",
+  "ability",
+] as const;
+
+export type HeroPose = (typeof HERO_POSES)[number];
 
 /** Shared lazy image cache for the approved production artwork. */
 export class SpriteLibrary {
@@ -18,7 +26,7 @@ export class SpriteLibrary {
 
   preloadHeroes(onLoad: () => void): void {
     for (const character of CHARACTERS) {
-      for (const pose of ["idle", "walk-left", "walk-right", "walk-up", "walk-up-alt", "ability"] as const) {
+      for (const pose of HERO_POSES) {
         const image = this.get(this.heroPath(character.id, pose));
         if (image.complete && image.naturalWidth) onLoad();
         else image.addEventListener("load", onLoad, { once: true });
