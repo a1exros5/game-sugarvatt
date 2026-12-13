@@ -32,22 +32,20 @@ try {
     await page.evaluate((id) => { window.__gameDebug.startLevel(id, 0); window.__gameDebug.presentation(); }, hero);
     await page.waitForTimeout(300);
     await page.locator("#game-canvas").screenshot({ path: join(OUT, `${hero}-idle.png`) });
-    await page.keyboard.down("KeyD");
-    await page.waitForTimeout(170);
-    await page.locator("#game-canvas").screenshot({ path: join(OUT, `${hero}-right.png`) });
-    await page.keyboard.up("KeyD");
-    await page.keyboard.down("KeyA");
-    await page.waitForTimeout(170);
-    await page.locator("#game-canvas").screenshot({ path: join(OUT, `${hero}-left.png`) });
-    await page.keyboard.up("KeyA");
+    for (const [pose, key] of [["right", "KeyD"], ["left", "KeyA"], ["up", "KeyW"], ["down", "KeyS"]]) {
+      await page.keyboard.down(key);
+      await page.waitForTimeout(170);
+      await page.locator("#game-canvas").screenshot({ path: join(OUT, `${hero}-${pose}.png`) });
+      await page.keyboard.up(key);
+    }
     await page.waitForTimeout(500);
     await page.keyboard.press("Space");
     await page.waitForTimeout(105);
     await page.locator("#game-canvas").screenshot({ path: join(OUT, `${hero}-attack.png`) });
   }
   if (errors.length) throw new Error(errors.join(" | "));
-  await writeFile(join(OUT, "results.json"), JSON.stringify({ ok: true, heroes: 4, captures: 16, errors }, null, 2));
-  console.log("INSTRUMENT SWITCH OK: idle/right/left/attack rendered for all four heroes");
+  await writeFile(join(OUT, "results.json"), JSON.stringify({ ok: true, heroes: 4, captures: 24, errors }, null, 2));
+  console.log("INSTRUMENT SWITCH OK: front-facing idle/right/left/up/down plus attack rendered for all four heroes");
 } finally {
   await browser.close();
   server.close();

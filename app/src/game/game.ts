@@ -1401,7 +1401,8 @@ export class CottonCandyGame {
     const spriteHeight = level.def.stage === "home" ? GAME_CONFIG.HOME_PLAYER_HEIGHT : GAME_CONFIG.PLAYER_HEIGHT;
     const pose: HeroPose = active ? marinaRecovery ? "idle" : "ability" : player.moving ? (Math.floor(player.walkTime / Math.PI) % 2 ? "walk-left" : "walk-right") : "idle";
     const lunge = character === "marina" && active ? player.faceX * pulse * 3 : 0;
-    this.drawSprite(character, player.x + lunge, player.y + 13 - bob, spriteHeight, player.faceX < -0.1, rotation, scaleY, pose);
+    // Locomotion always faces the viewer; only combat follows aim direction.
+    this.drawSprite(character, player.x + lunge, player.y + 13 - bob, spriteHeight, active && player.faceX < -0.1, rotation, scaleY, pose);
     if (!active) return;
 
     ctx.save();
