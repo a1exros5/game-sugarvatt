@@ -1411,17 +1411,23 @@ export class CottonCandyGame {
     const vertical = Math.abs(player.faceY) > Math.abs(player.faceX);
     const movingUp = player.moving && vertical && player.faceY < 0;
     let pose: HeroPose;
-    if (active) pose = marinaRecovery ? "idle" : "ability";
+    if (active) {
+      if (marinaRecovery) pose = "idle";
+      else if (vertical && character !== "marina") pose = player.faceY < 0 ? (step ? "walk-up-alt" : "walk-up") : "walk-down-ready";
+      else pose = "ability";
+    }
     else if (!player.moving) pose = "idle";
     else if (movingUp) pose = step ? "walk-up-alt" : "walk-up";
     else if (vertical) pose = DOWN_WALK_POSES[walkPhase];
     else pose = SIDE_WALK_POSES[walkPhase];
     const lunge = character === "marina" && active ? player.faceX * pulse * 3 : 0;
-    // Marina's approved side art uses the opposite source orientation from the
-    // other three heroes. Keep combat mirroring unchanged; fix lateral walking only.
-    const lateralFlip = player.moving && !vertical &&
+    // Walking and combat artwork have independent source orientations. Never
+    // reuse the walking flip during an attack: it reverses right-moving strikes.
+    const lateralFlip = !active && player.moving && !vertical &&
       (character === "marina" ? player.faceX < -0.1 : player.faceX > 0.1);
-    const flip = (active && player.faceX < -0.1) || lateralFlip;
+    const abilityFlip = active && !vertical &&
+      (character === "anya" ? player.faceX > 0.1 : player.faceX < -0.1);
+    const flip = lateralFlip || abilityFlip;
     this.drawSprite(character, player.x + lunge, player.y + 13 - bob, spriteHeight, flip, rotation, scaleY, pose);
     if (!active) return;
 
